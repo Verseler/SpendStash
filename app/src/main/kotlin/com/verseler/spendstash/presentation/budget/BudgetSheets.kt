@@ -41,9 +41,15 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import com.verseler.spendstash.R
 import com.verseler.spendstash.domain.Direction
 import com.verseler.spendstash.domain.FundedBy
+import com.verseler.spendstash.domain.MonthHalf
+import com.verseler.spendstash.domain.PeriodKind
+import com.verseler.spendstash.domain.describeDraft
+import com.verseler.spendstash.domain.formatDay
 import com.verseler.spendstash.presentation.common.DateDialog
 import java.time.LocalDate
 
@@ -54,15 +60,22 @@ fun BudgetDialogs(ui: BudgetUi, onEvent: (BudgetEvent) -> Unit) {
     Editor.None -> Unit
     is Editor.Line -> LineSheet(draft = editor.draft, places = ui.places, onEvent = onEvent)
     is Editor.Pockets -> PocketsSheet(editor = editor, places = ui.places, onEvent = onEvent)
-    is Editor.RenameBudget -> NameDialog(
-      title = stringResource(R.string.rename),
-      value = editor.text,
-      label = stringResource(R.string.budget_title),
-      error = if (editor.error) stringResource(R.string.error_title) else null,
-      onValue = { onEvent(BudgetEvent.TitleText(it)) },
-      onSave = { onEvent(BudgetEvent.SaveTitle) },
-      onDismiss = { onEvent(BudgetEvent.DismissEditor) },
-    )
+    is Editor.Details -> {
+      DetailsSheet(editor = editor, onEvent = onEvent)
+      when (editor.picking) {
+        DetailPick.ANCHOR -> DateDialog(
+          initial = LocalDate.ofEpochDay(editor.anchorEpochDay),
+          onConfirm = { onEvent(BudgetEvent.DetailsAnchor(it)) },
+          onDismiss = { onEvent(BudgetEvent.DetailsPick(null)) },
+        )
+        DetailPick.END -> DateDialog(
+          initial = LocalDate.ofEpochDay(editor.rangeEndEpochDay),
+          onConfirm = { onEvent(BudgetEvent.DetailsRangeEnd(it)) },
+          onDismiss = { onEvent(BudgetEvent.DetailsPick(null)) },
+        )
+        null -> Unit
+      }
+    }
     is Editor.RenameGroup -> NameDialog(
       title = stringResource(R.string.rename),
       value = editor.text,
@@ -228,7 +241,7 @@ private fun Choice(label: String, selected: Boolean, enabled: Boolean = true, on
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PocketsSheet(editor: Editor.Pockets, places: List<com.verseler.spendstash.domain.Place>, onEvent: (BudgetEvent) -> Unit) {
+fun PocketsSheet(editor: Editor.Pockets, places: List<com.verseler.spendstash.domain.Place>, onEvent: (BudgetEvent) -> Unit) {
   ModalBottomSheet(onDismissRequest = { onEvent(BudgetEvent.DismissEditor) }) {
     Column(
       modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -247,13 +260,25 @@ private fun PocketsSheet(editor: Editor.Pockets, places: List<com.verseler.spend
           TextButton(onClick = { onEvent(BudgetEvent.SaveNewPlace) }) { Text(stringResource(R.string.add_group)) }
         }
       }
-      places.forEach { place ->
+      places.forEachIndexed { index, place ->
         Row(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
           Text(
             text = place.name,
             modifier = Modifier.weight(1f).clickable { onEvent(BudgetEvent.StartRenamePlace(place.id)) },
             style = MaterialTheme.typography.bodyLarge,
           )
+          IconButton(
+            onClick = { onEvent(BudgetEvent.MovePlace(place.id, up = true)) },
+            enabled = index > 0,
+          ) {
+            Icon(Icons.Filled.KeyboardArrowUp, contentDescription = stringResource(R.string.move_up, place.name))
+          }
+          IconButton(
+            onClick = { onEvent(BudgetEvent.MovePlace(place.id, up = false)) },
+            enabled = index < places.lastIndex,
+          ) {
+            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.move_down, place.name))
+          }
           IconButton(onClick = { onEvent(BudgetEvent.DeletePlace(place.id)) }) {
             Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.delete_named, place.name))
           }
@@ -274,6 +299,69 @@ private fun PocketsSheet(editor: Editor.Pockets, places: List<com.verseler.spend
       onDismiss = { onEvent(BudgetEvent.CancelPlaceRename) },
     )
   }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DetailsSheet(editor: Editor.Details, onEvent: (BudgetEvent) -> Unit) {
+  val anchor = LocalDate.ofEpochDay(editor.anchorEpochDay)
+  val end = LocalDate.ofEpochDay(editor.rangeEndEpochDay)
+  val preview = describeDraft(editor.kind, anchor, editor.half, end)
+  ModalBottomSheet(onDismissRequest = { onEvent(BudgetEvent.DismissEditor) }) {
+    Column(
+      modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 16.dp, vertical = 8.dp),
+      verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+      Text(stringResource(R.string.edit_budget), style = MaterialTheme.typography.titleMedium)
+      OutlinedTextField(
+        value = editor.title,
+        onValueChange = { onEvent(BudgetEvent.DetailsTitle(it)) },
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text(stringResource(R.string.budget_title)) },
+        isError = editor.titleError,
+        supportingText = if (editor.titleError) ({ Text(stringResource(R.string.error_title)) }) else null,
+        singleLine = true,
+      )
+      PeriodKind.entries.forEach { kind ->
+        Choice(periodKindLabel(kind), editor.kind == kind) { onEvent(BudgetEvent.DetailsKind(kind)) }
+      }
+      when (editor.kind) {
+        PeriodKind.SEMI_MONTHLY -> {
+          DateLine(stringResource(R.string.pick_date), formatDay(anchor)) { onEvent(BudgetEvent.DetailsPick(DetailPick.ANCHOR)) }
+          Choice(stringResource(R.string.half_first), editor.half == MonthHalf.FIRST) { onEvent(BudgetEvent.DetailsHalf(MonthHalf.FIRST)) }
+          Choice(stringResource(R.string.half_second), editor.half == MonthHalf.SECOND) { onEvent(BudgetEvent.DetailsHalf(MonthHalf.SECOND)) }
+        }
+        PeriodKind.RANGE -> {
+          DateLine(stringResource(R.string.range_start), formatDay(anchor)) { onEvent(BudgetEvent.DetailsPick(DetailPick.ANCHOR)) }
+          DateLine(stringResource(R.string.range_end), formatDay(end)) { onEvent(BudgetEvent.DetailsPick(DetailPick.END)) }
+        }
+        else -> DateLine(stringResource(R.string.pick_date), formatDay(anchor)) { onEvent(BudgetEvent.DetailsPick(DetailPick.ANCHOR)) }
+      }
+      if (editor.rangeError) {
+        Text(stringResource(R.string.error_range), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+      }
+      if (preview != null) {
+        Text(preview, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(vertical = 8.dp))
+      }
+      Button(onClick = { onEvent(BudgetEvent.SaveDetails) }, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.save))
+      }
+    }
+  }
+}
+
+@Composable
+private fun DateLine(label: String, value: String, onClick: () -> Unit) {
+  TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) { Text("$label  $value") }
+}
+
+@Composable
+private fun periodKindLabel(kind: PeriodKind): String = when (kind) {
+  PeriodKind.MONTHLY -> stringResource(R.string.period_monthly)
+  PeriodKind.SEMI_MONTHLY -> stringResource(R.string.period_semi)
+  PeriodKind.WEEKLY -> stringResource(R.string.period_weekly)
+  PeriodKind.DAILY -> stringResource(R.string.period_daily)
+  PeriodKind.RANGE -> stringResource(R.string.period_range)
 }
 
 @Composable

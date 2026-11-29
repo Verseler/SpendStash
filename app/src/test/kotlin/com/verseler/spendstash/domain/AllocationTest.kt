@@ -92,16 +92,31 @@ class AllocationTest {
   }
 
   @Test
-  fun pocketCardsSumEveryLineInThatPocket() {
-    val gcash = line("Rent", 800_000, Direction.SPEND, FundedBy.SALARY)
-    val cash = gcash.copy(id = "Cash line", name = "Snack", amount = 50_000, placeId = PlaceIds.CASH, placeName = "Cash")
-    val totals = pocketTotals(
-      budgets = listOf(budget(salary = 1_000_000, groups = listOf(group("expenses", gcash, cash)))),
-      places = listOf(Place(PlaceIds.GCASH, "GCash"), Place(PlaceIds.CASH, "Cash"), Place(PlaceIds.BDO, "BDO")),
+  fun homePocketsCountReleasedSavingsOnly() {
+    val today = LocalDate.of(2026, 11, 29)
+    val spend = line("Rent", 800_000, Direction.SPEND, FundedBy.SALARY)
+    val drawn = spend.copy(id = "case", name = "Case", amount = 40_000, fundedBy = FundedBy.SAVINGS)
+    val aside = line("Phone", 150_000, Direction.SET_ASIDE, FundedBy.SALARY)
+    val cash = spend.copy(id = "snack", name = "Snack", amount = 50_000, placeId = PlaceIds.CASH, placeName = "Cash")
+    val places = listOf(Place(PlaceIds.GCASH, "GCash"), Place(PlaceIds.CASH, "Cash"), Place(PlaceIds.BDO, "BDO"))
+    val released = budget(
+      salary = 1_000_000,
+      groups = listOf(group("mix", spend, drawn, aside, cash)),
+    ).copy(releasedOn = today)
+    val waiting = released.copy(
+      id = "later",
+      releasedOn = today.plusDays(1),
+      groups = listOf(group("savings", aside.copy(id = "later-phone", amount = 999_000))),
     )
-    assertEquals(800_000L, totals.first { it.id == PlaceIds.GCASH }.amount)
-    assertEquals(50_000L, totals.first { it.id == PlaceIds.CASH }.amount)
+    val unreleased = released.copy(id = "none", releasedOn = null)
+
+    val totals = pocketTotals(listOf(released, waiting, unreleased), places, today)
+    assertEquals(150_000L, totals.first { it.id == PlaceIds.GCASH }.amount)
+    assertEquals(0L, totals.first { it.id == PlaceIds.CASH }.amount)
     assertEquals(0L, totals.first { it.id == PlaceIds.BDO }.amount)
+
+    val early = pocketTotals(listOf(released), places, today.minusDays(1))
+    assertEquals(0L, early.first { it.id == PlaceIds.GCASH }.amount)
   }
 
   @Test

@@ -16,6 +16,7 @@ data class BudgetEntity(
   val actualSalary: Long?, // the salary; expectedSalary is unused after v2
   val releasedEpochDay: Long?,
   val createdAt: Long,
+  val sortOrder: Int,
 )
 
 @Entity(

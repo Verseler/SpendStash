@@ -8,12 +8,19 @@ import com.verseler.spendstash.domain.BudgetRepository
 import com.verseler.spendstash.domain.Direction
 import com.verseler.spendstash.domain.FundedBy
 import com.verseler.spendstash.domain.LineWrite
+import com.verseler.spendstash.domain.MonthHalf
+import com.verseler.spendstash.domain.PeriodKind
 import com.verseler.spendstash.domain.Place
 import com.verseler.spendstash.domain.allocate
+import com.verseler.spendstash.domain.daily
 import com.verseler.spendstash.domain.defaultPlaceId
 import com.verseler.spendstash.domain.formatEditable
+import com.verseler.spendstash.domain.monthly
 import com.verseler.spendstash.domain.normalizedFund
 import com.verseler.spendstash.domain.parseMoney
+import com.verseler.spendstash.domain.range
+import com.verseler.spendstash.domain.semiMonthly
+import com.verseler.spendstash.domain.weekly
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,6 +31,8 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.YearMonth
 
 class BudgetViewModel(
   private val budgetId: String,
@@ -72,11 +81,14 @@ class BudgetViewModel(
       BudgetEvent.PickReleased -> editor.update { Editor.PickReleased }
       is BudgetEvent.SetReleased -> setReleased(event.day)
       BudgetEvent.DismissEditor -> editor.update { Editor.None }
-      BudgetEvent.StartRename -> editor.update { Editor.RenameBudget(latestBudget?.title.orEmpty()) }
-      is BudgetEvent.TitleText -> editor.update { current ->
-        if (current is Editor.RenameBudget) current.copy(text = event.text, error = false) else current
-      }
-      BudgetEvent.SaveTitle -> saveTitle()
+      BudgetEvent.StartDetails -> startDetails()
+      is BudgetEvent.DetailsTitle -> updateDetails { it.copy(title = event.text, titleError = false) }
+      is BudgetEvent.DetailsKind -> updateDetails { it.copy(kind = event.kind, rangeError = false) }
+      is BudgetEvent.DetailsHalf -> updateDetails { it.copy(half = event.half) }
+      is BudgetEvent.DetailsAnchor -> updateDetails { it.copy(anchorEpochDay = event.day.toEpochDay(), picking = null, rangeError = false) }
+      is BudgetEvent.DetailsRangeEnd -> updateDetails { it.copy(rangeEndEpochDay = event.day.toEpochDay(), picking = null, rangeError = false) }
+      is BudgetEvent.DetailsPick -> updateDetails { it.copy(picking = event.target) }
+      BudgetEvent.SaveDetails -> saveDetails()
       BudgetEvent.OpenPockets -> editor.update { Editor.Pockets() }
       BudgetEvent.AskDeleteBudget -> editor.update { Editor.ConfirmDeleteBudget }
       BudgetEvent.ConfirmDeleteBudget -> launchWrite {
@@ -133,6 +145,7 @@ class BudgetViewModel(
         if (current is Editor.Pockets) current.copy(renaming = null) else current
       }
       is BudgetEvent.DeletePlace -> deletePlace(event.placeId)
+      is BudgetEvent.MovePlace -> launchWrite { repository.movePlace(event.placeId, event.up) }
     }
   }
 
@@ -163,24 +176,54 @@ class BudgetViewModel(
     }
   }
 
-  private fun setReleased(day: java.time.LocalDate?) {
+  private fun setReleased(day: LocalDate?) {
     launchWrite {
       repository.updateReleased(budgetId, day)
       editor.update { Editor.None }
     }
   }
 
-  private fun saveTitle() {
-    val current = editor.value as? Editor.RenameBudget ?: return
-    val title = current.text.trim()
-    if (title.isEmpty()) {
-      editor.update { current.copy(error = true) }
+  private fun startDetails() {
+    val budget = latestBudget ?: return
+    val period = budget.period
+    editor.update {
+      Editor.Details(
+        title = budget.title,
+        kind = period.kind,
+        anchorEpochDay = period.start.toEpochDay(),
+        half = if (period.kind == PeriodKind.SEMI_MONTHLY && period.start.dayOfMonth > 15) MonthHalf.SECOND else MonthHalf.FIRST,
+        rangeEndEpochDay = period.end.toEpochDay(),
+      )
+    }
+  }
+
+  private fun saveDetails() {
+    val current = editor.value as? Editor.Details ?: return
+    val title = current.title.trim()
+    val anchor = LocalDate.ofEpochDay(current.anchorEpochDay)
+    val end = LocalDate.ofEpochDay(current.rangeEndEpochDay)
+    val period = when (current.kind) {
+      PeriodKind.MONTHLY -> monthly(YearMonth.from(anchor))
+      PeriodKind.SEMI_MONTHLY -> semiMonthly(YearMonth.from(anchor), current.half)
+      PeriodKind.WEEKLY -> weekly(anchor)
+      PeriodKind.DAILY -> daily(anchor)
+      PeriodKind.RANGE -> range(anchor, end)
+    }
+    if (title.isEmpty() || period == null) {
+      editor.update { draft ->
+        if (draft is Editor.Details) draft.copy(titleError = title.isEmpty(), rangeError = period == null) else draft
+      }
       return
     }
     launchWrite {
       repository.updateTitle(budgetId, title)
+      repository.updatePeriod(budgetId, period)
       editor.update { Editor.None }
     }
+  }
+
+  private fun updateDetails(block: (Editor.Details) -> Editor.Details) {
+    editor.update { current -> if (current is Editor.Details) block(current) else current }
   }
 
   private fun addGroup() {

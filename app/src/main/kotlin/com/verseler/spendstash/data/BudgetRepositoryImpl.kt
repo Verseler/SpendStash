@@ -74,6 +74,7 @@ class BudgetRepositoryImpl(
         actualSalary = null,
         releasedEpochDay = null,
         createdAt = System.currentTimeMillis(),
+        sortOrder = dao.minBudgetSort() - 1,
         ),
       )
       val template = if (copyPrevious) previous?.toTemplate() else null
@@ -122,6 +123,17 @@ class BudgetRepositoryImpl(
 
   override suspend fun updateReleased(id: String, day: LocalDate?) {
     dao.updateReleased(id, day?.toEpochDay())
+  }
+
+  override suspend fun updatePeriod(id: String, period: Period) {
+    dao.updatePeriod(id, period.kind.name, period.start.toEpochDay(), period.end.toEpochDay())
+  }
+
+  override suspend fun moveBudget(id: String, up: Boolean) {
+    val ordered = dao.loadBudgets()
+      .map { it.budget.id to it.budget.sortOrder }
+      .sortedBy { it.second }
+    swap(ordered, id, up, dao::updateBudgetSort)
   }
 
   override suspend fun deleteBudget(id: String) {
@@ -203,6 +215,27 @@ class BudgetRepositoryImpl(
     return true
   }
 
+  override suspend fun movePlace(id: String, up: Boolean) {
+    swap(dao.loadPlaces().map { it.id to it.sortOrder }, id, up, dao::updatePlaceSort)
+  }
+
+  private suspend fun swap(
+    ordered: List<Pair<String, Int>>,
+    id: String,
+    up: Boolean,
+    write: suspend (String, Int) -> Unit,
+  ) {
+    val index = ordered.indexOfFirst { it.first == id }
+    val target = index + if (up) -1 else 1
+    if (index < 0 || target !in ordered.indices) return
+    val current = ordered[index]
+    val other = ordered[target]
+    database.withTransaction {
+      write(current.first, other.second)
+      write(other.first, current.second)
+    }
+  }
+
   private suspend fun ensurePlaces() {
     seedMutex.withLock {
       if (dao.placeCount() > 0) return
@@ -219,7 +252,5 @@ class BudgetRepositoryImpl(
   private fun assemble(
     budgets: List<BudgetAggregate>,
     places: List<PlaceEntity>,
-  ): List<Budget> = budgets.map { it.toDomain(places) }.withBroughtForward().sortedWith(newestFirst)
-
-  private val newestFirst = compareByDescending<Budget> { it.period.start }.thenByDescending { it.createdAt }
+  ): List<Budget> = budgets.sortedBy { it.budget.sortOrder }.map { it.toDomain(places) }.withBroughtForward()
 }

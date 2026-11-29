@@ -10,6 +10,9 @@
     <string name="clear">Clear</string>
     <string name="delete">Delete</string>
     <string name="rename">Rename</string>
+    <string name="edit_budget">Edit budget</string>
+    <string name="move_up">Move %1$s up</string>
+    <string name="move_down">Move %1$s down</string>
     <string name="dash">—</string>
     <string name="left_over">Left over</string>
     <string name="savings">Savings</string>

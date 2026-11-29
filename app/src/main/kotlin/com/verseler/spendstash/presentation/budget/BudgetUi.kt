@@ -6,10 +6,14 @@ import com.verseler.spendstash.domain.Budget
 import com.verseler.spendstash.domain.Direction
 import com.verseler.spendstash.domain.Figure
 import com.verseler.spendstash.domain.FundedBy
+import com.verseler.spendstash.domain.MonthHalf
+import com.verseler.spendstash.domain.PeriodKind
 import com.verseler.spendstash.domain.Place
 import com.verseler.spendstash.domain.label
 import com.verseler.spendstash.domain.savingsNow
 import java.time.LocalDate
+
+enum class DetailPick { ANCHOR, END }
 
 @Immutable
 data class SalaryEdit(val editing: Boolean = false, val text: String = "")
@@ -66,7 +70,16 @@ sealed interface Editor {
     val adding: Boolean = false,
     val newName: String = "",
   ) : Editor
-  data class RenameBudget(val text: String, val error: Boolean = false) : Editor
+  data class Details(
+    val title: String,
+    val kind: PeriodKind,
+    val anchorEpochDay: Long,
+    val half: MonthHalf,
+    val rangeEndEpochDay: Long,
+    val titleError: Boolean = false,
+    val rangeError: Boolean = false,
+    val picking: DetailPick? = null,
+  ) : Editor
   data class RenameGroup(val groupId: String, val text: String, val error: Boolean = false) : Editor
   data class ConfirmDeleteGroup(val groupId: String, val name: String) : Editor
   data object ConfirmDeleteBudget : Editor

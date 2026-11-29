@@ -61,6 +61,15 @@ interface BudgetDao {
   @Query("SELECT COALESCE(MAX(sortOrder), -1) FROM places")
   suspend fun maxPlaceSort(): Int
 
+  @Query("UPDATE places SET sortOrder = :sortOrder WHERE id = :id")
+  suspend fun updatePlaceSort(id: String, sortOrder: Int)
+
+  @Query("SELECT COALESCE(MIN(sortOrder), 1) FROM budgets")
+  suspend fun minBudgetSort(): Int
+
+  @Query("UPDATE budgets SET sortOrder = :sortOrder WHERE id = :id")
+  suspend fun updateBudgetSort(id: String, sortOrder: Int)
+
   @Insert
   suspend fun insertBudget(budget: BudgetEntity)
 
@@ -78,6 +87,15 @@ interface BudgetDao {
 
   @Query("UPDATE budgets SET releasedEpochDay = :day WHERE id = :id")
   suspend fun updateReleased(id: String, day: Long?)
+
+  @Query(
+    """
+    UPDATE budgets
+    SET periodKind = :kind, startEpochDay = :start, endEpochDay = :end
+    WHERE id = :id
+    """
+  )
+  suspend fun updatePeriod(id: String, kind: String, start: Long, end: Long)
 
   @Query("DELETE FROM budgets WHERE id = :id")
   suspend fun deleteBudget(id: String)

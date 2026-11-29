@@ -116,8 +116,8 @@ fun BudgetScreen(
               onClick = { menuOpen = false; onEvent(BudgetEvent.OpenPockets) },
             )
             DropdownMenuItem(
-              text = { Text(stringResource(R.string.rename)) },
-              onClick = { menuOpen = false; onEvent(BudgetEvent.StartRename) },
+              text = { Text(stringResource(R.string.edit_budget)) },
+              onClick = { menuOpen = false; onEvent(BudgetEvent.StartDetails) },
             )
             DropdownMenuItem(
               text = { Text(stringResource(R.string.delete_budget)) },
@@ -159,15 +159,14 @@ fun BudgetScreen(
 private fun BudgetHeader(ui: BudgetUi, onEvent: (BudgetEvent) -> Unit, modifier: Modifier = Modifier) {
   Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-      Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-        Icon(
-          Icons.Filled.CalendarMonth,
-          contentDescription = null,
-          modifier = Modifier.size(18.dp),
-          tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+      TextButton(
+        onClick = { onEvent(BudgetEvent.StartDetails) },
+        modifier = Modifier.weight(1f),
+        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+      ) {
+        Icon(Icons.Filled.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(6.dp))
-        Text(ui.periodLabel, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(ui.periodLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
       }
       TextButton(onClick = { onEvent(BudgetEvent.PickReleased) }) {
         Text(

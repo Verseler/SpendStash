@@ -24,6 +24,10 @@ interface BudgetRepository {
 
   suspend fun updateReleased(id: String, day: LocalDate?)
 
+  suspend fun updatePeriod(id: String, period: Period)
+
+  suspend fun moveBudget(id: String, up: Boolean)
+
   suspend fun deleteBudget(id: String)
 
   suspend fun addGroup(budgetId: String, name: String)
@@ -43,4 +47,6 @@ interface BudgetRepository {
   suspend fun renamePlace(id: String, name: String): Boolean
 
   suspend fun deletePlace(id: String): Boolean
+
+  suspend fun movePlace(id: String, up: Boolean)
 }

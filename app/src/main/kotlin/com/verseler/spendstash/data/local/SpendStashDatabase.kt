@@ -5,7 +5,7 @@ import androidx.room.RoomDatabase
 
 @Database(
   entities = [BudgetEntity::class, GroupEntity::class, LineEntity::class, PlaceEntity::class],
-  version = 2,
+  version = 3,
   exportSchema = false,
 )
 abstract class SpendStashDatabase : RoomDatabase() {

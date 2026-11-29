@@ -2,6 +2,8 @@ package com.verseler.spendstash.presentation.budget
 
 import com.verseler.spendstash.domain.Direction
 import com.verseler.spendstash.domain.FundedBy
+import com.verseler.spendstash.domain.MonthHalf
+import com.verseler.spendstash.domain.PeriodKind
 import java.time.LocalDate
 
 sealed interface BudgetEvent {
@@ -10,9 +12,14 @@ sealed interface BudgetEvent {
   data object PickReleased : BudgetEvent
   data class SetReleased(val day: LocalDate?) : BudgetEvent
   data object DismissEditor : BudgetEvent
-  data object StartRename : BudgetEvent
-  data class TitleText(val text: String) : BudgetEvent
-  data object SaveTitle : BudgetEvent
+  data object StartDetails : BudgetEvent
+  data class DetailsTitle(val text: String) : BudgetEvent
+  data class DetailsKind(val kind: PeriodKind) : BudgetEvent
+  data class DetailsHalf(val half: MonthHalf) : BudgetEvent
+  data class DetailsAnchor(val day: LocalDate) : BudgetEvent
+  data class DetailsRangeEnd(val day: LocalDate) : BudgetEvent
+  data class DetailsPick(val target: DetailPick?) : BudgetEvent
+  data object SaveDetails : BudgetEvent
   data object OpenPockets : BudgetEvent
   data object AskDeleteBudget : BudgetEvent
   data object ConfirmDeleteBudget : BudgetEvent
@@ -40,4 +47,5 @@ sealed interface BudgetEvent {
   data object SavePlaceName : BudgetEvent
   data object CancelPlaceRename : BudgetEvent
   data class DeletePlace(val placeId: String) : BudgetEvent
+  data class MovePlace(val placeId: String, val up: Boolean) : BudgetEvent
 }
