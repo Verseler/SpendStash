@@ -39,6 +39,16 @@
     <string name="pockets">Pockets</string>
     <string name="add_pocket">Add pocket</string>
     <string name="pocket_name">Pocket name</string>
+    <string name="pocket_color">Color</string>
+    <string name="color_fern">Fern</string>
+    <string name="color_indigo">Indigo</string>
+    <string name="color_clay">Clay</string>
+    <string name="color_plum">Plum</string>
+    <string name="color_amber">Amber</string>
+    <string name="color_sea">Sea</string>
+    <string name="color_wine">Wine</string>
+    <string name="color_slate">Slate</string>
+    <string name="cd_pocket">%1$s, %2$s</string>
     <string name="new_line">New line</string>
     <string name="edit_line">Edit line</string>
     <string name="delete_line">Delete line</string>

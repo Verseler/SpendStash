@@ -53,13 +53,14 @@ data class LineDraft(
   val placeId: String,
   val addingPlace: Boolean = false,
   val newPlaceName: String = "",
+  val newPlaceColor: Int = 0,
   val nameError: Boolean = false,
   val amountError: Boolean = false,
   val placeError: Boolean = false,
 )
 
 @Immutable
-data class PlaceRename(val id: String, val text: String, val error: Boolean = false)
+data class PlaceRename(val id: String, val text: String, val color: Int, val error: Boolean = false)
 
 @Immutable
 sealed interface Editor {
@@ -69,6 +70,7 @@ sealed interface Editor {
     val renaming: PlaceRename? = null,
     val adding: Boolean = false,
     val newName: String = "",
+    val newColor: Int = 0,
   ) : Editor
   data class Details(
     val title: String,

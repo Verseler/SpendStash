@@ -38,6 +38,7 @@ data class Period(
 data class Place(
   val id: String,
   val name: String,
+  val color: Int = 0,
 )
 
 object PlaceIds {

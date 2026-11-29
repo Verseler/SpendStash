@@ -12,6 +12,7 @@ import com.verseler.spendstash.domain.BudgetRepository
 import com.verseler.spendstash.domain.LineWrite
 import com.verseler.spendstash.domain.Period
 import com.verseler.spendstash.domain.Place
+import com.verseler.spendstash.domain.POCKET_COLOR_COUNT
 import com.verseler.spendstash.domain.PlaceIds
 import com.verseler.spendstash.domain.normalizedFund
 import com.verseler.spendstash.domain.toTemplate
@@ -129,11 +130,10 @@ class BudgetRepositoryImpl(
     dao.updatePeriod(id, period.kind.name, period.start.toEpochDay(), period.end.toEpochDay())
   }
 
-  override suspend fun moveBudget(id: String, up: Boolean) {
-    val ordered = dao.loadBudgets()
-      .map { it.budget.id to it.budget.sortOrder }
-      .sortedBy { it.second }
-    swap(ordered, id, up, dao::updateBudgetSort)
+  override suspend fun reorderBudgets(ids: List<String>) {
+    database.withTransaction {
+      ids.forEachIndexed { index, id -> dao.updateBudgetSort(id, index) }
+    }
   }
 
   override suspend fun deleteBudget(id: String) {
@@ -193,19 +193,19 @@ class BudgetRepositoryImpl(
     dao.deleteLine(id)
   }
 
-  override suspend fun addPlace(name: String): String? {
+  override suspend fun addPlace(name: String, color: Int): String? {
     val trimmed = name.trim()
     if (trimmed.isEmpty()) return null
     ensurePlaces()
     val id = UUID.randomUUID().toString()
-    dao.insertPlace(PlaceEntity(id, trimmed, dao.maxPlaceSort() + 1))
+    dao.insertPlace(PlaceEntity(id, trimmed, dao.maxPlaceSort() + 1, color.mod(POCKET_COLOR_COUNT)))
     return id
   }
 
-  override suspend fun renamePlace(id: String, name: String): Boolean {
+  override suspend fun renamePlace(id: String, name: String, color: Int): Boolean {
     val trimmed = name.trim()
     if (trimmed.isEmpty()) return false
-    dao.renamePlace(id, trimmed)
+    dao.renamePlace(id, trimmed, color.mod(POCKET_COLOR_COUNT))
     return true
   }
 
@@ -215,24 +215,9 @@ class BudgetRepositoryImpl(
     return true
   }
 
-  override suspend fun movePlace(id: String, up: Boolean) {
-    swap(dao.loadPlaces().map { it.id to it.sortOrder }, id, up, dao::updatePlaceSort)
-  }
-
-  private suspend fun swap(
-    ordered: List<Pair<String, Int>>,
-    id: String,
-    up: Boolean,
-    write: suspend (String, Int) -> Unit,
-  ) {
-    val index = ordered.indexOfFirst { it.first == id }
-    val target = index + if (up) -1 else 1
-    if (index < 0 || target !in ordered.indices) return
-    val current = ordered[index]
-    val other = ordered[target]
+  override suspend fun reorderPlaces(ids: List<String>) {
     database.withTransaction {
-      write(current.first, other.second)
-      write(other.first, current.second)
+      ids.forEachIndexed { index, id -> dao.updatePlaceSort(id, index) }
     }
   }
 
@@ -241,9 +226,9 @@ class BudgetRepositoryImpl(
       if (dao.placeCount() > 0) return
       dao.insertPlaces(
         listOf(
-          PlaceEntity(PlaceIds.GCASH, "GCash", 0),
-          PlaceEntity(PlaceIds.BDO, "BDO", 1),
-          PlaceEntity(PlaceIds.CASH, "Cash", 2),
+          PlaceEntity(PlaceIds.GCASH, "GCash", 0, 0),
+          PlaceEntity(PlaceIds.BDO, "BDO", 1, 1),
+          PlaceEntity(PlaceIds.CASH, "Cash", 2, 2),
         ),
       )
     }

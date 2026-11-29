@@ -25,3 +25,18 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
     )
   }
 }
+
+val MIGRATION_3_4 = object : Migration(3, 4) {
+  override fun migrate(db: SupportSQLiteDatabase) {
+    db.execSQL("ALTER TABLE places ADD COLUMN color INTEGER NOT NULL DEFAULT 0")
+    db.execSQL(
+      """
+      UPDATE places SET color = (
+        SELECT COUNT(*) FROM places AS earlier
+        WHERE earlier.sortOrder < places.sortOrder
+          OR (earlier.sortOrder = places.sortOrder AND earlier.id < places.id)
+      ) % 8
+      """.trimIndent(),
+    )
+  }
+}

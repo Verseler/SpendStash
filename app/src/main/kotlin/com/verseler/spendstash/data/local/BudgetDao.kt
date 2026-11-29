@@ -49,8 +49,8 @@ interface BudgetDao {
   @Insert
   suspend fun insertPlace(place: PlaceEntity)
 
-  @Query("UPDATE places SET name = :name WHERE id = :id")
-  suspend fun renamePlace(id: String, name: String)
+  @Query("UPDATE places SET name = :name, color = :color WHERE id = :id")
+  suspend fun renamePlace(id: String, name: String, color: Int)
 
   @Query("DELETE FROM places WHERE id = :id")
   suspend fun deletePlace(id: String)

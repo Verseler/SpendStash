@@ -39,13 +39,14 @@ sealed interface BudgetEvent {
   data class LinePlace(val placeId: String) : BudgetEvent
   data object StartAddPlace : BudgetEvent
   data class NewPlaceText(val text: String) : BudgetEvent
+  data class NewPlaceColor(val color: Int) : BudgetEvent
   data object SaveNewPlace : BudgetEvent
   data object SaveLine : BudgetEvent
   data object DeleteLine : BudgetEvent
   data class StartRenamePlace(val placeId: String) : BudgetEvent
   data class PlaceNameText(val text: String) : BudgetEvent
+  data class PlaceColor(val color: Int) : BudgetEvent
   data object SavePlaceName : BudgetEvent
   data object CancelPlaceRename : BudgetEvent
   data class DeletePlace(val placeId: String) : BudgetEvent
-  data class MovePlace(val placeId: String, val up: Boolean) : BudgetEvent
 }

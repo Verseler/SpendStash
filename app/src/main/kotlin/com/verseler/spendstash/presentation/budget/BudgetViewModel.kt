@@ -16,6 +16,7 @@ import com.verseler.spendstash.domain.daily
 import com.verseler.spendstash.domain.defaultPlaceId
 import com.verseler.spendstash.domain.formatEditable
 import com.verseler.spendstash.domain.monthly
+import com.verseler.spendstash.domain.nextPocketColor
 import com.verseler.spendstash.domain.normalizedFund
 import com.verseler.spendstash.domain.parseMoney
 import com.verseler.spendstash.domain.range
@@ -116,9 +117,10 @@ class BudgetViewModel(
       }
       is BudgetEvent.LinePlace -> updateLine { it.copy(placeId = event.placeId, placeError = false, addingPlace = false) }
       BudgetEvent.StartAddPlace -> editor.update { current ->
+        val color = nextPocketColor(latestPlaces.map { it.color })
         when (current) {
-          is Editor.Line -> Editor.Line(current.draft.copy(addingPlace = true))
-          is Editor.Pockets -> current.copy(adding = true)
+          is Editor.Line -> Editor.Line(current.draft.copy(addingPlace = true, newPlaceColor = color))
+          is Editor.Pockets -> current.copy(adding = true, newColor = color)
           else -> current
         }
       }
@@ -145,7 +147,20 @@ class BudgetViewModel(
         if (current is Editor.Pockets) current.copy(renaming = null) else current
       }
       is BudgetEvent.DeletePlace -> deletePlace(event.placeId)
-      is BudgetEvent.MovePlace -> launchWrite { repository.movePlace(event.placeId, event.up) }
+      is BudgetEvent.NewPlaceColor -> editor.update { current ->
+        when (current) {
+          is Editor.Line -> Editor.Line(current.draft.copy(newPlaceColor = event.color))
+          is Editor.Pockets -> current.copy(newColor = event.color)
+          else -> current
+        }
+      }
+      is BudgetEvent.PlaceColor -> editor.update { current ->
+        if (current is Editor.Pockets && current.renaming != null) {
+          current.copy(renaming = current.renaming.copy(color = event.color))
+        } else {
+          current
+        }
+      }
     }
   }
 
@@ -337,12 +352,12 @@ class BudgetViewModel(
   private fun saveNewPlace() {
     when (val current = editor.value) {
       is Editor.Line -> launchWrite {
-        val id = repository.addPlace(current.draft.newPlaceName)
+        val id = repository.addPlace(current.draft.newPlaceName, current.draft.newPlaceColor)
         if (id == null) updateLine { it.copy(placeError = true) }
         else updateLine { it.copy(placeId = id, addingPlace = false, newPlaceName = "", placeError = false) }
       }
       is Editor.Pockets -> launchWrite {
-        if (repository.addPlace(current.newName) != null) {
+        if (repository.addPlace(current.newName, current.newColor) != null) {
           editor.update { pockets ->
             if (pockets is Editor.Pockets) pockets.copy(adding = false, newName = "") else pockets
           }
@@ -355,7 +370,7 @@ class BudgetViewModel(
   private fun startRenamePlace(placeId: String) {
     val place = latestPlaces.firstOrNull { it.id == placeId } ?: return
     editor.update { current ->
-      if (current is Editor.Pockets) current.copy(renaming = PlaceRename(place.id, place.name)) else current
+      if (current is Editor.Pockets) current.copy(renaming = PlaceRename(place.id, place.name, place.color)) else current
     }
   }
 
@@ -373,7 +388,7 @@ class BudgetViewModel(
       return
     }
     launchWrite {
-      repository.renamePlace(renaming.id, name)
+      repository.renamePlace(renaming.id, name, renaming.color)
       editor.update { current ->
         if (current is Editor.Pockets) current.copy(renaming = null) else current
       }

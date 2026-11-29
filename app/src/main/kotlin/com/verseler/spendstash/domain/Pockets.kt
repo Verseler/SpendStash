@@ -6,6 +6,7 @@ data class PocketTotal(
   val id: String,
   val name: String,
   val amount: Long,
+  val color: Int,
 )
 
 // Home pockets are released savings. Spend stays out, and a budget counts once today is on or after its release date.
@@ -21,5 +22,5 @@ fun pocketTotals(budgets: List<Budget>, places: List<Place>, today: LocalDate): 
       }
     }
   }
-  return places.map { place -> PocketTotal(place.id, place.name, sums[place.id] ?: 0L) }
+  return places.map { place -> PocketTotal(place.id, place.name, sums[place.id] ?: 0L, place.color) }
 }

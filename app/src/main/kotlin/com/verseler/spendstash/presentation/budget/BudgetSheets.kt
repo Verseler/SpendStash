@@ -41,8 +41,18 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import com.verseler.spendstash.R
 import com.verseler.spendstash.domain.Direction
 import com.verseler.spendstash.domain.FundedBy
@@ -51,6 +61,8 @@ import com.verseler.spendstash.domain.PeriodKind
 import com.verseler.spendstash.domain.describeDraft
 import com.verseler.spendstash.domain.formatDay
 import com.verseler.spendstash.presentation.common.DateDialog
+import com.verseler.spendstash.presentation.theme.PocketDyes
+import com.verseler.spendstash.presentation.theme.pocketDye
 import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -176,6 +188,7 @@ private fun LineSheet(draft: LineDraft, places: List<com.verseler.spendstash.dom
           )
           TextButton(onClick = { onEvent(BudgetEvent.SaveNewPlace) }) { Text(stringResource(R.string.add_group)) }
         }
+        PocketSwatches(selected = draft.newPlaceColor, onPick = { onEvent(BudgetEvent.NewPlaceColor(it)) })
       }
       Button(onClick = { onEvent(BudgetEvent.SaveLine) }, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.save))
@@ -259,26 +272,22 @@ fun PocketsSheet(editor: Editor.Pockets, places: List<com.verseler.spendstash.do
           )
           TextButton(onClick = { onEvent(BudgetEvent.SaveNewPlace) }) { Text(stringResource(R.string.add_group)) }
         }
+        PocketSwatches(selected = editor.newColor, onPick = { onEvent(BudgetEvent.NewPlaceColor(it)) })
       }
-      places.forEachIndexed { index, place ->
+      places.forEach { place ->
         Row(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+          Box(
+            modifier = Modifier
+              .padding(end = 10.dp)
+              .size(18.dp)
+              .clip(CircleShape)
+              .background(pocketDye(place.color).ground),
+          )
           Text(
             text = place.name,
             modifier = Modifier.weight(1f).clickable { onEvent(BudgetEvent.StartRenamePlace(place.id)) },
             style = MaterialTheme.typography.bodyLarge,
           )
-          IconButton(
-            onClick = { onEvent(BudgetEvent.MovePlace(place.id, up = true)) },
-            enabled = index > 0,
-          ) {
-            Icon(Icons.Filled.KeyboardArrowUp, contentDescription = stringResource(R.string.move_up, place.name))
-          }
-          IconButton(
-            onClick = { onEvent(BudgetEvent.MovePlace(place.id, up = false)) },
-            enabled = index < places.lastIndex,
-          ) {
-            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.move_down, place.name))
-          }
           IconButton(onClick = { onEvent(BudgetEvent.DeletePlace(place.id)) }) {
             Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.delete_named, place.name))
           }
@@ -289,16 +298,65 @@ fun PocketsSheet(editor: Editor.Pockets, places: List<com.verseler.spendstash.do
   }
   val renaming = editor.renaming
   if (renaming != null) {
-    NameDialog(
-      title = stringResource(R.string.rename),
-      value = renaming.text,
-      label = stringResource(R.string.pocket_name),
-      error = if (renaming.error) stringResource(R.string.error_line_name) else null,
-      onValue = { onEvent(BudgetEvent.PlaceNameText(it)) },
-      onSave = { onEvent(BudgetEvent.SavePlaceName) },
-      onDismiss = { onEvent(BudgetEvent.CancelPlaceRename) },
+    AlertDialog(
+      onDismissRequest = { onEvent(BudgetEvent.CancelPlaceRename) },
+      title = { Text(stringResource(R.string.rename)) },
+      text = {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          OutlinedTextField(
+            value = renaming.text,
+            onValueChange = { onEvent(BudgetEvent.PlaceNameText(it)) },
+            label = { Text(stringResource(R.string.pocket_name)) },
+            isError = renaming.error,
+            supportingText = if (renaming.error) ({ Text(stringResource(R.string.error_line_name)) }) else null,
+            singleLine = true,
+          )
+          PocketSwatches(selected = renaming.color, onPick = { onEvent(BudgetEvent.PlaceColor(it)) })
+        }
+      },
+      confirmButton = { TextButton(onClick = { onEvent(BudgetEvent.SavePlaceName) }) { Text(stringResource(R.string.save)) } },
+      dismissButton = { TextButton(onClick = { onEvent(BudgetEvent.CancelPlaceRename) }) { Text(stringResource(R.string.cancel)) } },
     )
   }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PocketSwatches(selected: Int, onPick: (Int) -> Unit) {
+  Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Text(stringResource(R.string.pocket_color), style = MaterialTheme.typography.titleSmall)
+    FlowRow {
+      PocketDyes.forEachIndexed { index, dye ->
+        val on = index == selected.mod(PocketDyes.size)
+        val colorName = pocketColorName(index)
+        Box(
+          modifier = Modifier
+            .size(48.dp)
+            .semantics {
+              this.selected = on
+              contentDescription = colorName
+            }
+            .clickable(role = Role.RadioButton, onClick = { onPick(index) })
+            .border(2.dp, if (on) MaterialTheme.colorScheme.onSurface else Color.Transparent, CircleShape)
+            .padding(5.dp)
+            .clip(CircleShape)
+            .background(dye.ground),
+        )
+      }
+    }
+  }
+}
+
+@Composable
+private fun pocketColorName(color: Int): String = when (color.mod(PocketDyes.size)) {
+  0 -> stringResource(R.string.color_fern)
+  1 -> stringResource(R.string.color_indigo)
+  2 -> stringResource(R.string.color_clay)
+  3 -> stringResource(R.string.color_plum)
+  4 -> stringResource(R.string.color_amber)
+  5 -> stringResource(R.string.color_sea)
+  6 -> stringResource(R.string.color_wine)
+  else -> stringResource(R.string.color_slate)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

@@ -22,3 +22,24 @@ val HairlineDark = Color(0xFF3A4540)
 val ActualDark = Color(0xFF8FCBB4)
 val ActualSoftDark = Color(0xFF0E4F3C)
 val OverDark = Color(0xFFFFB4AB)
+
+data class PocketDye(
+  val ground: Color,
+  val ink: Color,
+  val mute: Color,
+  val edge: Color,
+)
+
+// Pocket identity, not a second app accent. Deep grounds so the amount stays light in both themes.
+val PocketDyes = listOf(
+  PocketDye(Color(0xFF0F6A45), Color(0xFFF4FBF7), Color(0xFFD7EDE3), Color(0xFF084830)),
+  PocketDye(Color(0xFF1E3A6E), Color(0xFFF4F7FD), Color(0xFFD5DEF0), Color(0xFF122448)),
+  PocketDye(Color(0xFF8C3A28), Color(0xFFFFF7F3), Color(0xFFF3DDD4), Color(0xFF5C2418)),
+  PocketDye(Color(0xFF5A3156), Color(0xFFFCF5F9), Color(0xFFE8D6E4), Color(0xFF3A1C38)),
+  PocketDye(Color(0xFF8A5410), Color(0xFFFFF8EE), Color(0xFFF4E3C6), Color(0xFF5C3808)),
+  PocketDye(Color(0xFF0E5C62), Color(0xFFF3FBFA), Color(0xFFD3EBEC), Color(0xFF083C40)),
+  PocketDye(Color(0xFF7A2840), Color(0xFFFFF5F7), Color(0xFFF6D6DD), Color(0xFF4E1628)),
+  PocketDye(Color(0xFF2C3834), Color(0xFFF4F7F5), Color(0xFFD6DFDB), Color(0xFF17211E)),
+)
+
+fun pocketDye(color: Int): PocketDye = PocketDyes[color.mod(PocketDyes.size)]

@@ -14,7 +14,7 @@ import com.verseler.spendstash.domain.PeriodKind
 import com.verseler.spendstash.domain.Place
 import java.time.LocalDate
 
-fun PlaceEntity.toDomain() = Place(id = id, name = name)
+fun PlaceEntity.toDomain() = Place(id = id, name = name, color = color)
 
 fun BudgetAggregate.toDomain(places: List<PlaceEntity>): Budget {
   val names = places.associate { it.id to it.name }
