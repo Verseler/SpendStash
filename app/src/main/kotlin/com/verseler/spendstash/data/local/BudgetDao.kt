@@ -30,8 +30,15 @@ interface BudgetDao {
   @Query("SELECT * FROM budgets WHERE id = :id")
   fun observeBudget(id: String): Flow<BudgetAggregate?>
 
+  @Transaction
+  @Query("SELECT * FROM budgets")
+  suspend fun loadBudgets(): List<BudgetAggregate>
+
   @Query("SELECT * FROM places ORDER BY sortOrder ASC")
   fun observePlaces(): Flow<List<PlaceEntity>>
+
+  @Query("SELECT * FROM places ORDER BY sortOrder ASC")
+  suspend fun loadPlaces(): List<PlaceEntity>
 
   @Query("SELECT COUNT(*) FROM places")
   suspend fun placeCount(): Int

@@ -38,6 +38,16 @@ private fun AmountLine(figure: MoneyFigure, emphasized: Boolean, showPercent: Bo
   }
   val style = if (emphasized) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium
   val weight = if (emphasized && figure.amount != null) FontWeight.SemiBold else FontWeight.Normal
+  if (figure.amount == null && (figure.percent == null || !showPercent)) {
+    Text(
+      text = stringResource(R.string.dash),
+      color = color,
+      style = style,
+      fontWeight = weight,
+      softWrap = false,
+    )
+    return
+  }
   Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
     Text(
       text = figure.amount?.let { formatPeso(it) } ?: stringResource(R.string.dash),

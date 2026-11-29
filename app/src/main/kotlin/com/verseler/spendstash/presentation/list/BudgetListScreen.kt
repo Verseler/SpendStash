@@ -1,21 +1,28 @@
 package com.verseler.spendstash.presentation.list
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -26,8 +33,11 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -38,9 +48,14 @@ import com.verseler.spendstash.domain.Budget
 import com.verseler.spendstash.domain.BudgetRepository
 import com.verseler.spendstash.domain.allocate
 import com.verseler.spendstash.domain.label
+import com.verseler.spendstash.domain.savingsNow
 import com.verseler.spendstash.presentation.budget.MoneyFigure
+import com.verseler.spendstash.presentation.common.SalarySplitBar
 import com.verseler.spendstash.presentation.common.pesoOrDash
+import com.verseler.spendstash.presentation.common.splitWeights
 import com.verseler.spendstash.presentation.spendStashRepository
+import com.verseler.spendstash.presentation.theme.ButtonShape
+import com.verseler.spendstash.presentation.theme.CardShape
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -54,6 +69,9 @@ data class BudgetListItem(
   val title: String,
   val periodLabel: String,
   val leftOver: MoneyFigure,
+  val savingsNow: Long,
+  val splitWeights: List<Float>,
+  val over: Boolean,
 )
 
 sealed interface BudgetListState {
@@ -68,8 +86,17 @@ class BudgetListViewModel(repository: BudgetRepository) : ViewModel() {
 }
 
 private fun Budget.toItem(): BudgetListItem {
-  val left = allocate(this).actualLeftOver
-  return BudgetListItem(id, title, period.label(), MoneyFigure(left.amount, left.percent, left.alert))
+  val allocation = allocate(this)
+  val left = allocation.actualLeftOver
+  return BudgetListItem(
+    id = id,
+    title = title,
+    periodLabel = period.label(),
+    leftOver = MoneyFigure(left.amount, left.percent, left.alert),
+    savingsNow = savingsNow(broughtForward, allocation.actualSavings),
+    splitWeights = splitWeights(allocation),
+    over = left.alert,
+  )
 }
 
 @Composable
@@ -98,7 +125,9 @@ fun BudgetListScreen(
       )
     },
     bottomBar = {
-      Button(onClick = onCreate, modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+      Button(onClick = onCreate, modifier = Modifier.fillMaxWidth().padding(16.dp), shape = ButtonShape) {
+        Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
         Text(stringResource(R.string.new_budget))
       }
     },
@@ -114,47 +143,81 @@ fun BudgetListScreen(
 
 @Composable
 private fun BudgetList(items: List<BudgetListItem>, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
-  LazyColumn(modifier = modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 12.dp)) {
+  LazyColumn(
+    modifier = modifier.fillMaxSize(),
+    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+    verticalArrangement = Arrangement.spacedBy(10.dp),
+  ) {
     if (items.isEmpty()) {
       item(key = "empty", contentType = "empty") {
-        Text(
-          text = stringResource(R.string.empty_budgets),
-          modifier = Modifier.padding(24.dp),
-          style = MaterialTheme.typography.bodyLarge,
-        )
+        Column(
+          modifier = Modifier.fillMaxWidth().padding(top = 48.dp),
+          horizontalAlignment = Alignment.CenterHorizontally,
+          verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+          Icon(
+            Icons.Filled.AccountBalanceWallet,
+            contentDescription = null,
+            modifier = Modifier.size(36.dp),
+            tint = MaterialTheme.colorScheme.primary,
+          )
+          Text(
+            text = stringResource(R.string.empty_budgets),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
       }
     }
     items(items = items, key = { it.id }, contentType = { "budget" }) { item ->
-      Row(
-        modifier = Modifier
-          .fillMaxWidth()
-          .heightIn(min = 72.dp)
-          .clickable(role = Role.Button, onClick = { onOpen(item.id) })
-          .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-      ) {
-        Column(modifier = Modifier.weight(1f)) {
-          Text(item.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-          Text(item.periodLabel, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Column(horizontalAlignment = Alignment.End) {
-          val amount = pesoOrDash(item.leftOver.amount)
-          Text(
-            text = amount,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = if (item.leftOver.amount != null) FontWeight.SemiBold else FontWeight.Normal,
-            color = when {
-              item.leftOver.alert -> MaterialTheme.colorScheme.error
-              item.leftOver.amount != null -> MaterialTheme.colorScheme.primary
-              else -> MaterialTheme.colorScheme.onSurfaceVariant
-            },
-            softWrap = false,
-          )
-          Text(stringResource(R.string.left_over), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-      }
-      HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+      BudgetCard(item = item, onOpen = { onOpen(item.id) })
     }
+  }
+}
+
+@Composable
+private fun BudgetCard(item: BudgetListItem, onOpen: () -> Unit) {
+  val amount = pesoOrDash(item.leftOver.amount)
+  val description = stringResource(R.string.cd_budget_card, item.title, item.periodLabel, amount, pesoOrDash(item.savingsNow))
+  val amountColor = when {
+    item.leftOver.alert -> MaterialTheme.colorScheme.error
+    item.leftOver.amount != null -> MaterialTheme.colorScheme.primary
+    else -> MaterialTheme.colorScheme.onSurfaceVariant
+  }
+  Column(
+    modifier = Modifier
+      .fillMaxWidth()
+      .clip(CardShape)
+      .background(MaterialTheme.colorScheme.surfaceContainerLow)
+      .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CardShape)
+      .clickable(role = Role.Button, onClick = onOpen)
+      .clearAndSetSemantics { contentDescription = description }
+      .padding(14.dp),
+    verticalArrangement = Arrangement.spacedBy(10.dp),
+  ) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      Column(modifier = Modifier.weight(1f)) {
+        Text(item.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(item.periodLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      }
+      Column(horizontalAlignment = Alignment.End) {
+        Text(
+          text = amount,
+          style = MaterialTheme.typography.titleMedium,
+          fontWeight = if (item.leftOver.amount != null) FontWeight.SemiBold else FontWeight.Normal,
+          color = amountColor,
+          softWrap = false,
+        )
+        Text(stringResource(R.string.left_over), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      }
+    }
+    if (item.splitWeights.isNotEmpty()) {
+      SalarySplitBar(weights = item.splitWeights, over = item.over)
+    }
+    Text(
+      text = stringResource(R.string.savings_now_amount, pesoOrDash(item.savingsNow)),
+      style = MaterialTheme.typography.bodySmall,
+      color = if (item.savingsNow < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+    )
   }
 }

@@ -24,7 +24,7 @@ data class Allocation(
   val groups: List<GroupAllocation>,
 )
 
-// shortcut: savings reset each budget, carry the remainder into the next period when that exists
+// Period net only. Brought-forward savings are added outside this, or a later period would count them twice.
 fun allocate(budget: Budget): Allocation {
   var expectedSalaryUsed = 0L
   var actualSalaryUsed = 0L

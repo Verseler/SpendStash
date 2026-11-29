@@ -47,8 +47,20 @@
     <string name="delete_budget_body">The groups and lines in it will be deleted.</string>
     <string name="delete_group_title">Delete %1$s?</string>
     <string name="delete_group_body">The lines in it will be deleted.</string>
-    <string name="empty_budgets">Add a budget for a pay period.</string>
+    <string name="empty_budgets">Your budgets show up here. Start with one pay period.</string>
+    <string name="brought_forward">Brought forward</string>
+    <string name="this_period">This period</string>
+    <string name="brought_forward_amount">Brought forward %1$s</string>
+    <string name="this_period_amount">This period %1$s</string>
+    <string name="savings_now">Savings now</string>
+    <string name="savings_now_amount">Savings now %1$s</string>
+    <string name="copy_hint">Groups and expected amounts come from your last budget. Actual amounts start empty.</string>
+    <string name="actual_missing">Actual salary is not in yet, so this split is waiting.</string>
+    <string name="salary_split">Where this salary went</string>
+    <string name="cd_budget_card">%1$s, %2$s. Left over %3$s. Savings now %4$s.</string>
     <string name="groups">Groups</string>
+    <string name="group_spends">New lines here are spending.</string>
+    <string name="group_sets_aside">New lines here are set aside.</string>
     <string name="group_expenses">Expenses</string>
     <string name="group_savings">Savings</string>
     <string name="period_monthly">Monthly</string>
@@ -72,6 +84,6 @@
     <string name="error_save">Could not save. Try again.</string>
     <string name="cd_group">%1$s. Expected %2$s, %3$s. Actual %4$s, %5$s.</string>
     <string name="cd_line">%1$s, %2$s. Expected %3$s. Actual %4$s.</string>
-    <string name="cd_savings">Savings this period. Expected %1$s. Actual %2$s.</string>
+    <string name="cd_savings">Savings now %1$s. Brought forward %2$s. This period expected %3$s, actual %4$s.</string>
     <string name="cd_left_over">Left over. Expected %1$s, %2$s. Actual %3$s, %4$s.</string>
 </resources>

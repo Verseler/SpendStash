@@ -73,6 +73,7 @@ data class Budget(
   val releasedOn: LocalDate?,
   val createdAt: Long,
   val groups: List<BudgetGroup>,
+  val broughtForward: Long = 0,
 )
 
 data class LineWrite(

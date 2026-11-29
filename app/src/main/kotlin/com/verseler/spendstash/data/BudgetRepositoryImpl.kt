@@ -1,5 +1,6 @@
 package com.verseler.spendstash.data
 
+import com.verseler.spendstash.data.local.BudgetAggregate
 import com.verseler.spendstash.data.local.BudgetEntity
 import com.verseler.spendstash.data.local.GroupEntity
 import com.verseler.spendstash.data.local.LineEntity
@@ -13,6 +14,8 @@ import com.verseler.spendstash.domain.Period
 import com.verseler.spendstash.domain.Place
 import com.verseler.spendstash.domain.PlaceIds
 import com.verseler.spendstash.domain.normalizedFund
+import com.verseler.spendstash.domain.toTemplate
+import com.verseler.spendstash.domain.withBroughtForward
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
@@ -30,14 +33,14 @@ class BudgetRepositoryImpl(
   override fun observeBudgets(): Flow<List<Budget>> = flow {
     ensurePlaces()
     combine(dao.observeBudgets(), dao.observePlaces()) { budgets, places ->
-      budgets.map { it.toDomain(places) }.sortedWith(newestFirst)
+      assemble(budgets, places)
     }.collect { emit(it) }
   }
 
   override fun observeBudget(id: String): Flow<Budget?> = flow {
     ensurePlaces()
-    combine(dao.observeBudget(id), dao.observePlaces()) { budget, places ->
-      budget?.toDomain(places)
+    combine(dao.observeBudgets(), dao.observePlaces()) { budgets, places ->
+      assemble(budgets, places).firstOrNull { it.id == id }
     }.collect { emit(it) }
   }
 
@@ -56,6 +59,10 @@ class BudgetRepositoryImpl(
     ensurePlaces()
     val id = UUID.randomUUID().toString()
     database.withTransaction {
+      val places = dao.loadPlaces()
+      val previous = dao.loadBudgets()
+        .map { it.toDomain(places) }
+        .maxWithOrNull(compareBy<Budget> { it.period.start }.thenBy { it.createdAt })
       dao.insertBudget(
         BudgetEntity(
         id = id,
@@ -69,12 +76,38 @@ class BudgetRepositoryImpl(
         createdAt = System.currentTimeMillis(),
         ),
       )
-      dao.insertGroups(
-        listOf(
-          GroupEntity(UUID.randomUUID().toString(), id, expenseGroup, newLineIsSetAside = false, sortOrder = 0),
-          GroupEntity(UUID.randomUUID().toString(), id, savingsGroup, newLineIsSetAside = true, sortOrder = 1),
-        ),
-      )
+      val template = previous?.toTemplate()
+      if (template == null) {
+        dao.insertGroups(
+          listOf(
+            GroupEntity(UUID.randomUUID().toString(), id, expenseGroup, newLineIsSetAside = false, sortOrder = 0),
+            GroupEntity(UUID.randomUUID().toString(), id, savingsGroup, newLineIsSetAside = true, sortOrder = 1),
+          ),
+        )
+      } else {
+        template.forEachIndexed { index, group ->
+          val groupId = UUID.randomUUID().toString()
+          dao.insertGroup(
+            GroupEntity(groupId, id, group.name, group.newLineIsSetAside, index),
+          )
+          group.lines.forEachIndexed { lineIndex, line ->
+            dao.insertLine(
+              LineEntity(
+                id = UUID.randomUUID().toString(),
+                groupId = groupId,
+                budgetId = id,
+                name = line.name,
+                expected = line.expected,
+                actual = null,
+                direction = line.direction.name,
+                fundedBy = line.fundedBy.name,
+                placeId = line.placeId,
+                sortOrder = lineIndex,
+              ),
+            )
+          }
+        }
+      }
     }
     return id
   }
@@ -186,6 +219,11 @@ class BudgetRepositoryImpl(
       )
     }
   }
+
+  private fun assemble(
+    budgets: List<BudgetAggregate>,
+    places: List<PlaceEntity>,
+  ): List<Budget> = budgets.map { it.toDomain(places) }.withBroughtForward().sortedWith(newestFirst)
 
   private val newestFirst = compareByDescending<Budget> { it.period.start }.thenByDescending { it.createdAt }
 }

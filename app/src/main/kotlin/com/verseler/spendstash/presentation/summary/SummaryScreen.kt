@@ -1,12 +1,18 @@
 package com.verseler.spendstash.presentation.summary
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -26,6 +32,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -43,7 +51,12 @@ import com.verseler.spendstash.domain.allocate
 import com.verseler.spendstash.domain.formatPercent
 import com.verseler.spendstash.domain.formatPeso
 import com.verseler.spendstash.domain.label
+import com.verseler.spendstash.domain.savingsNow
+import com.verseler.spendstash.presentation.common.SalarySplitBar
+import com.verseler.spendstash.presentation.common.splitColor
+import com.verseler.spendstash.presentation.common.splitWeights
 import com.verseler.spendstash.presentation.spendStashRepository
+import com.verseler.spendstash.presentation.theme.CardShape
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -116,21 +129,33 @@ private fun SummaryBody(budget: Budget, allocation: Allocation, modifier: Modifi
       emphasized = budget.actualSalary != null,
       alert = false,
     )
-    FigureRow(
-      label = stringResource(R.string.left_over),
-      amount = allocation.actualLeftOver.amount?.let { formatPeso(it) } ?: stringResource(R.string.dash),
-      percent = allocation.actualLeftOver.percent?.let { formatPercent(it) },
-      emphasized = allocation.actualLeftOver.amount != null,
-      alert = allocation.actualLeftOver.alert,
-    )
-    FigureRow(
-      label = stringResource(R.string.savings),
-      amount = formatPeso(allocation.actualSavings),
-      percent = null,
-      emphasized = true,
-      alert = allocation.actualSavings < 0,
-    )
-    Text(stringResource(R.string.groups), style = MaterialTheme.typography.titleMedium)
+    SalarySplit(budget, allocation)
+    val now = savingsNow(budget.broughtForward, allocation.actualSavings)
+    SummaryCard {
+      FigureRow(
+        label = stringResource(R.string.savings_now),
+        amount = formatPeso(now),
+        percent = null,
+        emphasized = true,
+        alert = now < 0,
+      )
+      if (budget.broughtForward != 0L) {
+        QuietRow(stringResource(R.string.brought_forward), formatPeso(budget.broughtForward), null)
+        QuietRow(
+          stringResource(R.string.this_period),
+          formatPeso(allocation.actualSavings),
+          null,
+        )
+      }
+      FigureRow(
+        label = stringResource(R.string.left_over),
+        amount = allocation.actualLeftOver.amount?.let { formatPeso(it) } ?: stringResource(R.string.dash),
+        percent = allocation.actualLeftOver.percent?.let { formatPercent(it) },
+        emphasized = allocation.actualLeftOver.amount != null,
+        alert = allocation.actualLeftOver.alert,
+      )
+    }
+    Text(stringResource(R.string.groups), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     budget.groups.forEach { group ->
       val math = groups.getValue(group.id)
       GroupActualRow(group.name, math)
@@ -151,6 +176,66 @@ private fun SummaryBody(budget: Budget, allocation: Allocation, modifier: Modifi
         formatPeso(math.expectedAmount),
         math.expectedPercent?.let { formatPercent(it) },
       )
+    }
+  }
+}
+
+@Composable
+private fun SalarySplit(budget: Budget, allocation: Allocation) {
+  val weights = splitWeights(allocation)
+  val over = allocation.actualLeftOver.alert
+  SummaryCard {
+    Text(stringResource(R.string.salary_split), style = MaterialTheme.typography.titleMedium)
+    if (weights.isEmpty()) {
+      Text(
+        stringResource(R.string.actual_missing),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    } else {
+      SalarySplitBar(weights = weights, over = over)
+      budget.groups.forEachIndexed { index, group ->
+        val math = allocation.groups.first { it.groupId == group.id }
+        LegendRow(
+          color = splitColor(index, weights.size, over),
+          label = group.name,
+          amount = formatPeso(math.actualAmount),
+          percent = math.actualPercent?.let { formatPercent(it) },
+        )
+      }
+      LegendRow(
+        color = splitColor(weights.lastIndex, weights.size, over),
+        label = stringResource(R.string.left_over),
+        amount = allocation.actualLeftOver.amount?.let { formatPeso(it) } ?: stringResource(R.string.dash),
+        percent = allocation.actualLeftOver.percent?.let { formatPercent(it) },
+      )
+    }
+  }
+}
+
+@Composable
+private fun SummaryCard(content: @Composable () -> Unit) {
+  Column(
+    modifier = Modifier
+      .fillMaxWidth()
+      .clip(CardShape)
+      .background(MaterialTheme.colorScheme.surfaceContainerLow)
+      .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CardShape)
+      .padding(14.dp),
+    verticalArrangement = Arrangement.spacedBy(10.dp),
+    content = { content() },
+  )
+}
+
+@Composable
+private fun LegendRow(color: Color, label: String, amount: String, percent: String?) {
+  Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Box(Modifier.size(10.dp).clip(CircleShape).background(color))
+    Spacer(Modifier.width(8.dp))
+    Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text(amount, style = MaterialTheme.typography.bodyMedium, softWrap = false)
+    if (percent != null) {
+      Text(percent, modifier = Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary, softWrap = false)
     }
   }
 }

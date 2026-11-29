@@ -8,6 +8,7 @@ import com.verseler.spendstash.domain.Figure
 import com.verseler.spendstash.domain.FundedBy
 import com.verseler.spendstash.domain.Place
 import com.verseler.spendstash.domain.label
+import com.verseler.spendstash.domain.savingsNow
 import java.time.LocalDate
 
 enum class SalaryTarget { EXPECTED, ACTUAL }
@@ -91,6 +92,8 @@ data class BudgetUi(
   val actualLeftOver: MoneyFigure,
   val expectedSavings: Long,
   val actualSavings: Long,
+  val broughtForward: Long,
+  val savingsNow: Long,
   val groups: List<GroupUi>,
   val places: List<Place>,
   val newGroupName: String,
@@ -127,6 +130,8 @@ fun Budget.toUi(
     actualLeftOver = allocation.actualLeftOver.toMoney(),
     expectedSavings = allocation.expectedSavings,
     actualSavings = allocation.actualSavings,
+    broughtForward = broughtForward,
+    savingsNow = savingsNow(broughtForward, allocation.actualSavings),
     groups = groups.map { group ->
       val math = byId.getValue(group.id)
       GroupUi(

@@ -57,10 +57,15 @@ import com.verseler.spendstash.domain.semiMonthly
 import com.verseler.spendstash.domain.weekly
 import com.verseler.spendstash.presentation.common.DateDialog
 import com.verseler.spendstash.presentation.spendStashRepository
+import com.verseler.spendstash.presentation.theme.ButtonShape
+import com.verseler.spendstash.presentation.theme.FieldShape
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -79,6 +84,7 @@ data class CreateBudgetState(
   val expectedText: String = "",
   val expectedError: Boolean = false,
   val picking: PickTarget? = null,
+  val copiesPrevious: Boolean = false,
 )
 
 sealed interface CreateEvent {
@@ -98,7 +104,9 @@ sealed interface CreateEffect {
 
 class CreateBudgetViewModel(private val repository: BudgetRepository) : ViewModel() {
   private val _state = MutableStateFlow(CreateBudgetState())
-  val state = _state.asStateFlow()
+  val state = combine(_state, repository.observeBudgets().map { it.isNotEmpty() }) { draft, copiesPrevious ->
+    draft.copy(copiesPrevious = copiesPrevious)
+  }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CreateBudgetState())
   private val _effects = Channel<CreateEffect>(Channel.BUFFERED)
   val effects = _effects.receiveAsFlow()
 
@@ -187,6 +195,7 @@ fun CreateBudgetScreen(
       Button(
         onClick = { onEvent(CreateEvent.Save(expenses, savings)) },
         modifier = Modifier.fillMaxWidth().padding(16.dp),
+        shape = ButtonShape,
       ) { Text(stringResource(R.string.create_budget)) }
     },
   ) { padding ->
@@ -201,8 +210,17 @@ fun CreateBudgetScreen(
         label = { Text(stringResource(R.string.budget_title)) },
         isError = state.titleError,
         supportingText = if (state.titleError) ({ Text(stringResource(R.string.error_title)) }) else null,
+        shape = FieldShape,
         singleLine = true,
       )
+      if (state.copiesPrevious) {
+        Text(
+          text = stringResource(R.string.copy_hint),
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.padding(bottom = 8.dp),
+        )
+      }
       PeriodKind.entries.forEach { kind ->
         Choice(label = kind.label(), selected = state.kind == kind) { onEvent(CreateEvent.Kind(kind)) }
       }
@@ -226,6 +244,7 @@ fun CreateBudgetScreen(
         label = { Text(stringResource(R.string.expected_salary)) },
         isError = state.expectedError,
         supportingText = if (state.expectedError) ({ Text(stringResource(R.string.error_amount)) }) else null,
+        shape = FieldShape,
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
       )
