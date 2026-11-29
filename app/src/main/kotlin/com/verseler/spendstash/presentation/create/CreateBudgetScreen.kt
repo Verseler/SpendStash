@@ -79,7 +79,8 @@ data class CreateBudgetState(
   val rangeEndEpochDay: Long = LocalDate.now().toEpochDay(),
   val rangeError: Boolean = false,
   val picking: PickTarget? = null,
-  val copiesPrevious: Boolean = false,
+  val hasPrevious: Boolean = false,
+  val copyLines: Boolean = true,
 )
 
 sealed interface CreateEvent {
@@ -89,6 +90,7 @@ sealed interface CreateEvent {
   data class Half(val half: MonthHalf) : CreateEvent
   data class RangeEnd(val day: LocalDate) : CreateEvent
   data class Pick(val target: PickTarget?) : CreateEvent
+  data class CopyLines(val copy: Boolean) : CreateEvent
   data class Save(val expenseGroup: String, val savingsGroup: String) : CreateEvent
 }
 
@@ -98,8 +100,8 @@ sealed interface CreateEffect {
 
 class CreateBudgetViewModel(private val repository: BudgetRepository) : ViewModel() {
   private val _state = MutableStateFlow(CreateBudgetState())
-  val state = combine(_state, repository.observeBudgets().map { it.isNotEmpty() }) { draft, copiesPrevious ->
-    draft.copy(copiesPrevious = copiesPrevious)
+  val state = combine(_state, repository.observeBudgets().map { it.isNotEmpty() }) { draft, hasPrevious ->
+    draft.copy(hasPrevious = hasPrevious)
   }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CreateBudgetState())
   private val _effects = Channel<CreateEffect>(Channel.BUFFERED)
   val effects = _effects.receiveAsFlow()
@@ -112,6 +114,7 @@ class CreateBudgetViewModel(private val repository: BudgetRepository) : ViewMode
       is CreateEvent.Half -> _state.update { it.copy(half = event.half) }
       is CreateEvent.RangeEnd -> _state.update { it.copy(rangeEndEpochDay = event.day.toEpochDay(), picking = null, rangeError = false) }
       is CreateEvent.Pick -> _state.update { it.copy(picking = event.target) }
+      is CreateEvent.CopyLines -> _state.update { it.copy(copyLines = event.copy) }
       is CreateEvent.Save -> save(event.expenseGroup, event.savingsGroup)
     }
   }
@@ -133,7 +136,7 @@ class CreateBudgetViewModel(private val repository: BudgetRepository) : ViewMode
       return
     }
     viewModelScope.launch {
-      val id = repository.createBudget(title, period, expenseGroup, savingsGroup)
+      val id = repository.createBudget(title, period, expenseGroup, savingsGroup, current.copyLines)
       _effects.send(CreateEffect.Open(id))
     }
   }
@@ -203,13 +206,9 @@ fun CreateBudgetScreen(
         shape = FieldShape,
         singleLine = true,
       )
-      if (state.copiesPrevious) {
-        Text(
-          text = stringResource(R.string.copy_hint),
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-          modifier = Modifier.padding(bottom = 8.dp),
-        )
+      if (state.hasPrevious) {
+        Choice(stringResource(R.string.copy_lines), state.copyLines) { onEvent(CreateEvent.CopyLines(true)) }
+        Choice(stringResource(R.string.start_empty), !state.copyLines) { onEvent(CreateEvent.CopyLines(false)) }
       }
       PeriodKind.entries.forEach { kind ->
         Choice(label = kind.label(), selected = state.kind == kind) { onEvent(CreateEvent.Kind(kind)) }

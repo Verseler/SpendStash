@@ -54,6 +54,7 @@ class BudgetRepositoryImpl(
     period: Period,
     expenseGroup: String,
     savingsGroup: String,
+    copyPrevious: Boolean,
   ): String {
     ensurePlaces()
     val id = UUID.randomUUID().toString()
@@ -75,7 +76,7 @@ class BudgetRepositoryImpl(
         createdAt = System.currentTimeMillis(),
         ),
       )
-      val template = previous?.toTemplate()
+      val template = if (copyPrevious) previous?.toTemplate() else null
       if (template == null) {
         dao.insertGroups(
           listOf(

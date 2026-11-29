@@ -15,6 +15,7 @@ interface BudgetRepository {
     period: Period,
     expenseGroup: String,
     savingsGroup: String,
+    copyPrevious: Boolean,
   ): String
 
   suspend fun updateTitle(id: String, title: String)
