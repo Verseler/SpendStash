@@ -1,0 +1,19 @@
+package com.verseler.spendstash
+
+import android.app.Application
+import androidx.room.Room
+import com.verseler.spendstash.data.BudgetRepositoryImpl
+import com.verseler.spendstash.data.local.SpendStashDatabase
+import com.verseler.spendstash.domain.BudgetRepository
+
+class SpendStashApplication : Application() {
+  val repository: BudgetRepository by lazy {
+    BudgetRepositoryImpl(
+      Room.databaseBuilder(
+        applicationContext,
+        SpendStashDatabase::class.java,
+        "spendstash.db",
+      ).build(),
+    )
+  }
+}
