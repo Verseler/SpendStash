@@ -52,7 +52,6 @@ class BudgetRepositoryImpl(
   override suspend fun createBudget(
     title: String,
     period: Period,
-    expectedSalary: Long,
     expenseGroup: String,
     savingsGroup: String,
   ): String {
@@ -70,7 +69,7 @@ class BudgetRepositoryImpl(
         periodKind = period.kind.name,
         startEpochDay = period.start.toEpochDay(),
         endEpochDay = period.end.toEpochDay(),
-        expectedSalary = expectedSalary,
+        expectedSalary = 0,
         actualSalary = null,
         releasedEpochDay = null,
         createdAt = System.currentTimeMillis(),
@@ -97,7 +96,7 @@ class BudgetRepositoryImpl(
                 groupId = groupId,
                 budgetId = id,
                 name = line.name,
-                expected = line.expected,
+                expected = line.amount,
                 actual = null,
                 direction = line.direction.name,
                 fundedBy = line.fundedBy.name,
@@ -116,11 +115,7 @@ class BudgetRepositoryImpl(
     dao.updateTitle(id, title.trim())
   }
 
-  override suspend fun updateExpectedSalary(id: String, amount: Long) {
-    dao.updateExpectedSalary(id, amount)
-  }
-
-  override suspend fun updateActualSalary(id: String, amount: Long?) {
+  override suspend fun updateSalary(id: String, amount: Long?) {
     dao.updateActualSalary(id, amount)
   }
 
@@ -159,8 +154,8 @@ class BudgetRepositoryImpl(
         groupId = groupId,
         budgetId = budgetId,
         name = line.name.trim(),
-        expected = line.expected,
-        actual = line.actual,
+        expected = line.amount,
+        actual = null,
         direction = line.direction.name,
         fundedBy = normalizedFund(line.direction, line.fundedBy).name,
         placeId = line.placeId,
@@ -173,8 +168,8 @@ class BudgetRepositoryImpl(
     dao.updateLine(
       id = id,
       name = line.name.trim(),
-      expected = line.expected,
-      actual = line.actual,
+      expected = line.amount,
+      actual = null,
       direction = line.direction.name,
       fundedBy = normalizedFund(line.direction, line.fundedBy).name,
       placeId = line.placeId,

@@ -2,7 +2,7 @@ package com.verseler.spendstash.domain
 
 data class LineTemplate(
   val name: String,
-  val expected: Long,
+  val amount: Long,
   val direction: Direction,
   val fundedBy: FundedBy,
   val placeId: String,
@@ -21,7 +21,7 @@ fun Budget.toTemplate(): List<GroupTemplate> = groups.map { group ->
     lines = group.lines.map { line ->
       LineTemplate(
         name = line.name,
-        expected = line.expected,
+        amount = line.amount,
         direction = line.direction,
         fundedBy = normalizedFund(line.direction, line.fundedBy),
         placeId = line.placeId,

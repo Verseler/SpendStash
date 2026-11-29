@@ -49,8 +49,7 @@ object PlaceIds {
 data class BudgetLine(
   val id: String,
   val name: String,
-  val expected: Long,
-  val actual: Long?,
+  val amount: Long,
   val direction: Direction,
   val fundedBy: FundedBy,
   val placeId: String,
@@ -68,8 +67,7 @@ data class Budget(
   val id: String,
   val title: String,
   val period: Period,
-  val expectedSalary: Long,
-  val actualSalary: Long?,
+  val salary: Long?,
   val releasedOn: LocalDate?,
   val createdAt: Long,
   val groups: List<BudgetGroup>,
@@ -78,8 +76,7 @@ data class Budget(
 
 data class LineWrite(
   val name: String,
-  val expected: Long,
-  val actual: Long?,
+  val amount: Long,
   val direction: Direction,
   val fundedBy: FundedBy,
   val placeId: String,

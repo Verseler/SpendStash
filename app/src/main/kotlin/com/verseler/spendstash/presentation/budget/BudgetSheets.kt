@@ -122,23 +122,12 @@ private fun LineSheet(draft: LineDraft, places: List<com.verseler.spendstash.dom
         singleLine = true,
       )
       OutlinedTextField(
-        value = draft.expectedText,
-        onValueChange = { onEvent(BudgetEvent.LineExpected(it)) },
+        value = draft.amountText,
+        onValueChange = { onEvent(BudgetEvent.LineAmount(it)) },
         modifier = Modifier.fillMaxWidth(),
-        label = { Text(stringResource(R.string.expected)) },
-        isError = draft.expectedError,
-        supportingText = if (draft.expectedError) ({ Text(stringResource(R.string.error_amount)) }) else null,
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-      )
-      OutlinedTextField(
-        value = draft.actualText,
-        onValueChange = { onEvent(BudgetEvent.LineActual(it)) },
-        modifier = Modifier.fillMaxWidth(),
-        label = { Text(stringResource(R.string.actual)) },
-        placeholder = { Text(stringResource(R.string.optional)) },
-        isError = draft.actualError,
-        supportingText = if (draft.actualError) ({ Text(stringResource(R.string.error_amount)) }) else null,
+        label = { Text(stringResource(R.string.amount)) },
+        isError = draft.amountError,
+        supportingText = if (draft.amountError) ({ Text(stringResource(R.string.error_amount)) }) else null,
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
       )

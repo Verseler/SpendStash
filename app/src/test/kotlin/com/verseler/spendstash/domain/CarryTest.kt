@@ -16,7 +16,7 @@ class CarryTest {
     assertEquals(0L, carried.getValue("jan").broughtForward)
     assertEquals(100_000L, carried.getValue("feb").broughtForward)
     assertEquals(150_000L, carried.getValue("mar").broughtForward)
-    assertEquals(150_000L, savingsNow(carried.getValue("mar").broughtForward, allocate(carried.getValue("mar")).actualSavings))
+    assertEquals(150_000L, savingsNow(carried.getValue("mar").broughtForward, allocate(carried.getValue("mar")).savings))
   }
 
   @Test
@@ -33,19 +33,13 @@ class CarryTest {
   }
 
   @Test
-  fun templateKeepsExpectedAmountsAndOmitsActuals() {
-    val source = budget("nov", 11, setAside = 200_000).let { budget ->
-      budget.copy(
-        groups = budget.groups.map { group ->
-          group.copy(lines = group.lines.map { it.copy(actual = 999) })
-        },
-      )
-    }
+  fun templateKeepsAmounts() {
+    val source = budget("nov", 11, setAside = 200_000)
     val line = source.toTemplate().single().lines.single()
 
     assertEquals(true, source.toTemplate().single().newLineIsSetAside)
     assertEquals("Phone", line.name)
-    assertEquals(200_000L, line.expected)
+    assertEquals(200_000L, line.amount)
     assertEquals(Direction.SET_ASIDE, line.direction)
     assertEquals(FundedBy.SALARY, line.fundedBy)
     assertEquals(PlaceIds.GCASH, line.placeId)
@@ -55,8 +49,7 @@ class CarryTest {
     id = id,
     title = id,
     period = monthly(YearMonth.of(2026, month)),
-    expectedSalary = 200_000,
-    actualSalary = 200_000,
+    salary = 200_000,
     releasedOn = null,
     createdAt = month.toLong(),
     groups = listOf(
@@ -68,8 +61,7 @@ class CarryTest {
           BudgetLine(
             id = "$id-phone",
             name = "Phone",
-            expected = setAside,
-            actual = setAside,
+            amount = setAside,
             direction = Direction.SET_ASIDE,
             fundedBy = FundedBy.SALARY,
             placeId = PlaceIds.GCASH,

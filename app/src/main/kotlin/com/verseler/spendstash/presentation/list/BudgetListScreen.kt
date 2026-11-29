@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
@@ -46,8 +48,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.verseler.spendstash.R
 import com.verseler.spendstash.domain.Budget
 import com.verseler.spendstash.domain.BudgetRepository
+import com.verseler.spendstash.domain.PocketTotal
 import com.verseler.spendstash.domain.allocate
 import com.verseler.spendstash.domain.label
+import com.verseler.spendstash.domain.pocketTotals
 import com.verseler.spendstash.domain.savingsNow
 import com.verseler.spendstash.presentation.budget.MoneyFigure
 import com.verseler.spendstash.presentation.common.SalarySplitBar
@@ -58,7 +62,7 @@ import com.verseler.spendstash.presentation.theme.ButtonShape
 import com.verseler.spendstash.presentation.theme.CardShape
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -76,24 +80,27 @@ data class BudgetListItem(
 
 sealed interface BudgetListState {
   data object Loading : BudgetListState
-  data class Ready(val items: List<BudgetListItem>) : BudgetListState
+  data class Ready(val items: List<BudgetListItem>, val pockets: List<PocketTotal>) : BudgetListState
 }
 
 class BudgetListViewModel(repository: BudgetRepository) : ViewModel() {
-  val state: StateFlow<BudgetListState> = repository.observeBudgets()
-    .map { budgets -> BudgetListState.Ready(budgets.map { it.toItem() }) }
-    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BudgetListState.Loading)
+  val state: StateFlow<BudgetListState> = combine(
+    repository.observeBudgets(),
+    repository.observePlaces(),
+  ) { budgets, places ->
+    BudgetListState.Ready(budgets.map { it.toItem() }, pocketTotals(budgets, places))
+  }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BudgetListState.Loading)
 }
 
 private fun Budget.toItem(): BudgetListItem {
   val allocation = allocate(this)
-  val left = allocation.actualLeftOver
+  val left = allocation.leftOver
   return BudgetListItem(
     id = id,
     title = title,
     periodLabel = period.label(),
     leftOver = MoneyFigure(left.amount, left.percent, left.alert),
-    savingsNow = savingsNow(broughtForward, allocation.actualSavings),
+    savingsNow = savingsNow(broughtForward, allocation.savings),
     splitWeights = splitWeights(allocation),
     over = left.alert,
   )
@@ -136,13 +143,63 @@ fun BudgetListScreen(
       BudgetListState.Loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
         CircularProgressIndicator()
       }
-      is BudgetListState.Ready -> BudgetList(state.items, onOpen, Modifier.padding(padding))
+      is BudgetListState.Ready -> BudgetList(state.items, state.pockets, onOpen, Modifier.padding(padding))
     }
   }
 }
 
 @Composable
-private fun BudgetList(items: List<BudgetListItem>, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
+private fun BudgetList(
+  items: List<BudgetListItem>,
+  pockets: List<PocketTotal>,
+  onOpen: (String) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Column(modifier = modifier.fillMaxSize()) {
+    if (pockets.isNotEmpty()) {
+      LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        items(items = pockets, key = { it.id }, contentType = { "pocket" }) { pocket ->
+          PocketCard(pocket)
+        }
+      }
+    }
+    BudgetCards(items, onOpen, Modifier.weight(1f))
+  }
+}
+
+@Composable
+private fun PocketCard(pocket: PocketTotal) {
+  val amount = pesoOrDash(pocket.amount)
+  Column(
+    modifier = Modifier
+      .width(156.dp)
+      .clip(CardShape)
+      .background(MaterialTheme.colorScheme.surfaceContainerLow)
+      .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CardShape)
+      .padding(14.dp),
+    verticalArrangement = Arrangement.spacedBy(6.dp),
+  ) {
+    Text(
+      text = pocket.name,
+      style = MaterialTheme.typography.titleSmall,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+    )
+    Text(
+      text = amount,
+      style = MaterialTheme.typography.titleMedium,
+      fontWeight = FontWeight.SemiBold,
+      color = if (pocket.amount < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+      softWrap = false,
+    )
+  }
+}
+
+@Composable
+private fun BudgetCards(items: List<BudgetListItem>, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
   LazyColumn(
     modifier = modifier.fillMaxSize(),
     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),

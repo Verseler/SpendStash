@@ -36,8 +36,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -51,7 +49,6 @@ import com.verseler.spendstash.domain.daily
 import com.verseler.spendstash.domain.describeDraft
 import com.verseler.spendstash.domain.formatDay
 import com.verseler.spendstash.domain.monthly
-import com.verseler.spendstash.domain.parseMoney
 import com.verseler.spendstash.domain.range
 import com.verseler.spendstash.domain.semiMonthly
 import com.verseler.spendstash.domain.weekly
@@ -81,8 +78,6 @@ data class CreateBudgetState(
   val half: MonthHalf = MonthHalf.FIRST,
   val rangeEndEpochDay: Long = LocalDate.now().toEpochDay(),
   val rangeError: Boolean = false,
-  val expectedText: String = "",
-  val expectedError: Boolean = false,
   val picking: PickTarget? = null,
   val copiesPrevious: Boolean = false,
 )
@@ -93,7 +88,6 @@ sealed interface CreateEvent {
   data class Anchor(val day: LocalDate) : CreateEvent
   data class Half(val half: MonthHalf) : CreateEvent
   data class RangeEnd(val day: LocalDate) : CreateEvent
-  data class Expected(val text: String) : CreateEvent
   data class Pick(val target: PickTarget?) : CreateEvent
   data class Save(val expenseGroup: String, val savingsGroup: String) : CreateEvent
 }
@@ -117,7 +111,6 @@ class CreateBudgetViewModel(private val repository: BudgetRepository) : ViewMode
       is CreateEvent.Anchor -> _state.update { it.copy(anchorEpochDay = event.day.toEpochDay(), picking = null, rangeError = false) }
       is CreateEvent.Half -> _state.update { it.copy(half = event.half) }
       is CreateEvent.RangeEnd -> _state.update { it.copy(rangeEndEpochDay = event.day.toEpochDay(), picking = null, rangeError = false) }
-      is CreateEvent.Expected -> _state.update { it.copy(expectedText = event.text, expectedError = false) }
       is CreateEvent.Pick -> _state.update { it.copy(picking = event.target) }
       is CreateEvent.Save -> save(event.expenseGroup, event.savingsGroup)
     }
@@ -126,7 +119,6 @@ class CreateBudgetViewModel(private val repository: BudgetRepository) : ViewMode
   private fun save(expenseGroup: String, savingsGroup: String) {
     val current = _state.value
     val title = current.title.trim()
-    val salary = parseMoney(current.expectedText)
     val anchor = LocalDate.ofEpochDay(current.anchorEpochDay)
     val end = LocalDate.ofEpochDay(current.rangeEndEpochDay)
     val period = when (current.kind) {
@@ -136,14 +128,12 @@ class CreateBudgetViewModel(private val repository: BudgetRepository) : ViewMode
       PeriodKind.DAILY -> daily(anchor)
       PeriodKind.RANGE -> range(anchor, end)
     }
-    if (title.isEmpty() || salary == null || period == null) {
-      _state.update {
-        it.copy(titleError = title.isEmpty(), expectedError = salary == null, rangeError = period == null)
-      }
+    if (title.isEmpty() || period == null) {
+      _state.update { it.copy(titleError = title.isEmpty(), rangeError = period == null) }
       return
     }
     viewModelScope.launch {
-      val id = repository.createBudget(title, period, salary, expenseGroup, savingsGroup)
+      val id = repository.createBudget(title, period, expenseGroup, savingsGroup)
       _effects.send(CreateEffect.Open(id))
     }
   }
@@ -237,17 +227,6 @@ fun CreateBudgetScreen(
       if (preview != null) {
         Text(preview, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(vertical = 8.dp))
       }
-      OutlinedTextField(
-        value = state.expectedText,
-        onValueChange = { onEvent(CreateEvent.Expected(it)) },
-        modifier = Modifier.fillMaxWidth(),
-        label = { Text(stringResource(R.string.expected_salary)) },
-        isError = state.expectedError,
-        supportingText = if (state.expectedError) ({ Text(stringResource(R.string.error_amount)) }) else null,
-        shape = FieldShape,
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-      )
     }
   }
   when (state.picking) {

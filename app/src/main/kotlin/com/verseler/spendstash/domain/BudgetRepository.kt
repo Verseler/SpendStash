@@ -13,16 +13,13 @@ interface BudgetRepository {
   suspend fun createBudget(
     title: String,
     period: Period,
-    expectedSalary: Long,
     expenseGroup: String,
     savingsGroup: String,
   ): String
 
   suspend fun updateTitle(id: String, title: String)
 
-  suspend fun updateExpectedSalary(id: String, amount: Long)
-
-  suspend fun updateActualSalary(id: String, amount: Long?)
+  suspend fun updateSalary(id: String, amount: Long?)
 
   suspend fun updateReleased(id: String, day: LocalDate?)
 

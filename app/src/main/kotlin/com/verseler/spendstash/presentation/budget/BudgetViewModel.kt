@@ -67,7 +67,7 @@ class BudgetViewModel(
 
   fun onEvent(event: BudgetEvent) {
     when (event) {
-      is BudgetEvent.SalaryFocus -> onSalaryFocus(event.field, event.focused)
+      is BudgetEvent.SalaryFocus -> onSalaryFocus(event.focused)
       is BudgetEvent.SalaryText -> salaryEdit.update { it.copy(text = event.text) }
       BudgetEvent.PickReleased -> editor.update { Editor.PickReleased }
       is BudgetEvent.SetReleased -> setReleased(event.day)
@@ -95,8 +95,7 @@ class BudgetViewModel(
       is BudgetEvent.AddLine -> addLine(event.groupId)
       is BudgetEvent.EditLine -> editLine(event.lineId)
       is BudgetEvent.LineName -> updateLine { it.copy(name = event.text, nameError = false) }
-      is BudgetEvent.LineExpected -> updateLine { it.copy(expectedText = event.text, expectedError = false) }
-      is BudgetEvent.LineActual -> updateLine { it.copy(actualText = event.text, actualError = false) }
+      is BudgetEvent.LineAmount -> updateLine { it.copy(amountText = event.text, amountError = false) }
       is BudgetEvent.LineDirection -> updateLine {
         it.copy(direction = event.direction, fundedBy = normalizedFund(event.direction, it.fundedBy))
       }
@@ -137,52 +136,30 @@ class BudgetViewModel(
     }
   }
 
-  private fun onSalaryFocus(field: SalaryTarget, focused: Boolean) {
+  private fun onSalaryFocus(focused: Boolean) {
     if (focused) {
       val budget = latestBudget ?: return
-      val previous = salaryEdit.value.field
-      if (previous != null && previous != field) commitSalary(previous)
-      salaryEdit.update {
-        SalaryEdit(
-          field = field,
-          text = when (field) {
-            SalaryTarget.EXPECTED -> formatEditable(budget.expectedSalary)
-            SalaryTarget.ACTUAL -> budget.actualSalary?.let { formatEditable(it) }.orEmpty()
-          },
-        )
-      }
-    } else if (salaryEdit.value.field == field) {
-      commitSalary(field)
+      salaryEdit.update { SalaryEdit(editing = true, text = budget.salary?.let { formatEditable(it) }.orEmpty()) }
+    } else if (salaryEdit.value.editing) {
+      commitSalary()
     }
   }
 
-  private fun commitSalary(field: SalaryTarget) {
+  private fun commitSalary() {
     val text = salaryEdit.value.text
     val budget = latestBudget ?: return
     viewModelScope.launch {
-      when (field) {
-        SalaryTarget.EXPECTED -> {
-          val parsed = parseMoney(text)
-          if (parsed == null) {
-            _effects.send(BudgetEffect.Message(R.string.error_amount))
-          } else if (parsed != budget.expectedSalary) {
-            repository.updateExpectedSalary(budget.id, parsed)
-          }
-        }
-        SalaryTarget.ACTUAL -> {
-          if (text.isBlank()) {
-            if (budget.actualSalary != null) repository.updateActualSalary(budget.id, null)
-          } else {
-            val parsed = parseMoney(text)
-            if (parsed == null) {
-              _effects.send(BudgetEffect.Message(R.string.error_amount))
-            } else if (parsed != budget.actualSalary) {
-              repository.updateActualSalary(budget.id, parsed)
-            }
-          }
+      if (text.isBlank()) {
+        if (budget.salary != null) repository.updateSalary(budget.id, null)
+      } else {
+        val parsed = parseMoney(text)
+        if (parsed == null) {
+          _effects.send(BudgetEffect.Message(R.string.error_amount))
+        } else if (parsed != budget.salary) {
+          repository.updateSalary(budget.id, parsed)
         }
       }
-      salaryEdit.update { current -> if (current.field == field) SalaryEdit() else current }
+      salaryEdit.update { current -> if (current.editing) SalaryEdit() else current }
     }
   }
 
@@ -254,8 +231,7 @@ class BudgetViewModel(
           id = null,
           groupId = group.id,
           name = "",
-          expectedText = "",
-          actualText = "",
+          amountText = "",
           direction = if (group.newLineIsSetAside) Direction.SET_ASIDE else Direction.SPEND,
           fundedBy = FundedBy.SALARY,
           placeId = defaultPlaceId(latestPlaces).orEmpty(),
@@ -274,8 +250,7 @@ class BudgetViewModel(
           id = line.id,
           groupId = groupId,
           name = line.name,
-          expectedText = formatEditable(line.expected),
-          actualText = line.actual?.let { formatEditable(it) }.orEmpty(),
+          amountText = formatEditable(line.amount),
           direction = line.direction,
           fundedBy = normalizedFund(line.direction, line.fundedBy),
           placeId = line.placeId,
@@ -287,23 +262,20 @@ class BudgetViewModel(
   private fun saveLine() {
     val draft = (editor.value as? Editor.Line)?.draft ?: return
     val name = draft.name.trim()
-    val expected = parseMoney(draft.expectedText)
-    val actual = if (draft.actualText.isBlank()) null else parseMoney(draft.actualText)
-    val actualError = draft.actualText.isNotBlank() && actual == null
+    val amount = parseMoney(draft.amountText)
     val placeError = draft.placeId.isBlank()
-    if (name.isEmpty() || expected == null || actualError || placeError) {
+    if (name.isEmpty() || amount == null || placeError) {
       updateLine {
         it.copy(
           nameError = name.isEmpty(),
-          expectedError = expected == null,
-          actualError = actualError,
+          amountError = amount == null,
           placeError = placeError,
           addingPlace = placeError && latestPlaces.isEmpty() || it.addingPlace,
         )
       }
       return
     }
-    val write = LineWrite(name, expected, actual, draft.direction, draft.fundedBy, draft.placeId)
+    val write = LineWrite(name, amount, draft.direction, draft.fundedBy, draft.placeId)
     launchWrite {
       if (draft.id == null) repository.addLine(budgetId, draft.groupId, write)
       else repository.updateLine(draft.id, write)

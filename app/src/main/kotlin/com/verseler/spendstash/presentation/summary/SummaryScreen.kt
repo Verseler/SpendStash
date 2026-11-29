@@ -19,7 +19,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -123,14 +122,14 @@ private fun SummaryBody(budget: Budget, allocation: Allocation, modifier: Modifi
   ) {
     Text(budget.period.label(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     FigureRow(
-      label = stringResource(R.string.actual_salary),
-      amount = budget.actualSalary?.let { formatPeso(it) } ?: stringResource(R.string.dash),
+      label = stringResource(R.string.salary),
+      amount = budget.salary?.let { formatPeso(it) } ?: stringResource(R.string.dash),
       percent = null,
-      emphasized = budget.actualSalary != null,
+      emphasized = budget.salary != null,
       alert = false,
     )
     SalarySplit(budget, allocation)
-    val now = savingsNow(budget.broughtForward, allocation.actualSavings)
+    val now = savingsNow(budget.broughtForward, allocation.savings)
     SummaryCard {
       FigureRow(
         label = stringResource(R.string.savings_now),
@@ -143,16 +142,16 @@ private fun SummaryBody(budget: Budget, allocation: Allocation, modifier: Modifi
         QuietRow(stringResource(R.string.brought_forward), formatPeso(budget.broughtForward), null)
         QuietRow(
           stringResource(R.string.this_period),
-          formatPeso(allocation.actualSavings),
+          formatPeso(allocation.savings),
           null,
         )
       }
       FigureRow(
         label = stringResource(R.string.left_over),
-        amount = allocation.actualLeftOver.amount?.let { formatPeso(it) } ?: stringResource(R.string.dash),
-        percent = allocation.actualLeftOver.percent?.let { formatPercent(it) },
-        emphasized = allocation.actualLeftOver.amount != null,
-        alert = allocation.actualLeftOver.alert,
+        amount = allocation.leftOver.amount?.let { formatPeso(it) } ?: stringResource(R.string.dash),
+        percent = allocation.leftOver.percent?.let { formatPercent(it) },
+        emphasized = allocation.leftOver.amount != null,
+        alert = allocation.leftOver.alert,
       )
     }
     Text(stringResource(R.string.groups), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -160,35 +159,18 @@ private fun SummaryBody(budget: Budget, allocation: Allocation, modifier: Modifi
       val math = groups.getValue(group.id)
       GroupActualRow(group.name, math)
     }
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, modifier = Modifier.padding(vertical = 8.dp))
-    Text(stringResource(R.string.expected), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    QuietRow(stringResource(R.string.expected_salary), formatPeso(budget.expectedSalary), null)
-    QuietRow(
-      stringResource(R.string.left_over),
-      allocation.expectedLeftOver.amount?.let { formatPeso(it) } ?: stringResource(R.string.dash),
-      allocation.expectedLeftOver.percent?.let { formatPercent(it) },
-    )
-    QuietRow(stringResource(R.string.savings), formatPeso(allocation.expectedSavings), null)
-    budget.groups.forEach { group ->
-      val math = groups.getValue(group.id)
-      QuietRow(
-        group.name,
-        formatPeso(math.expectedAmount),
-        math.expectedPercent?.let { formatPercent(it) },
-      )
-    }
   }
 }
 
 @Composable
 private fun SalarySplit(budget: Budget, allocation: Allocation) {
   val weights = splitWeights(allocation)
-  val over = allocation.actualLeftOver.alert
+  val over = allocation.leftOver.alert
   SummaryCard {
     Text(stringResource(R.string.salary_split), style = MaterialTheme.typography.titleMedium)
     if (weights.isEmpty()) {
       Text(
-        stringResource(R.string.actual_missing),
+        stringResource(R.string.salary_missing),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
@@ -199,15 +181,15 @@ private fun SalarySplit(budget: Budget, allocation: Allocation) {
         LegendRow(
           color = splitColor(index, weights.size, over),
           label = group.name,
-          amount = formatPeso(math.actualAmount),
-          percent = math.actualPercent?.let { formatPercent(it) },
+          amount = formatPeso(math.amount),
+          percent = math.percent?.let { formatPercent(it) },
         )
       }
       LegendRow(
         color = splitColor(weights.lastIndex, weights.size, over),
         label = stringResource(R.string.left_over),
-        amount = allocation.actualLeftOver.amount?.let { formatPeso(it) } ?: stringResource(R.string.dash),
-        percent = allocation.actualLeftOver.percent?.let { formatPercent(it) },
+        amount = allocation.leftOver.amount?.let { formatPeso(it) } ?: stringResource(R.string.dash),
+        percent = allocation.leftOver.percent?.let { formatPercent(it) },
       )
     }
   }
@@ -244,10 +226,10 @@ private fun LegendRow(color: Color, label: String, amount: String, percent: Stri
 private fun GroupActualRow(name: String, math: GroupAllocation) {
   FigureRow(
     label = name,
-    amount = formatPeso(math.actualAmount),
-    percent = math.actualPercent?.let { formatPercent(it) },
+    amount = formatPeso(math.amount),
+    percent = math.percent?.let { formatPercent(it) },
     emphasized = true,
-    alert = math.actualAlert,
+    alert = math.alert,
   )
 }
 

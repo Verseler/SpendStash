@@ -11,17 +11,16 @@ class AllocationTest {
   @Test
   fun salaryFundedLinesLeaveTheRestAndSavingsFundedLinesStayOutOfThePercent() {
     val budget = budget(
-      expectedSalary = 2_000_000,
-      actualSalary = 1_800_000,
+      salary = 1_800_000,
       groups = listOf(
         group(
           "expenses",
-          line("Rent", 800_000, 800_000, Direction.SPEND, FundedBy.SALARY),
-          line("Groceries", 50_000, 40_000, Direction.SPEND, FundedBy.SAVINGS),
+          line("Rent", 800_000, Direction.SPEND, FundedBy.SALARY),
+          line("Groceries", 40_000, Direction.SPEND, FundedBy.SAVINGS),
         ),
         group(
           "savings",
-          line("New phone", 200_000, 150_000, Direction.SET_ASIDE, FundedBy.SALARY),
+          line("New phone", 150_000, Direction.SET_ASIDE, FundedBy.SALARY),
           setAsideByDefault = true,
         ),
       ),
@@ -31,78 +30,78 @@ class AllocationTest {
     val expenses = result.groups[0]
     val savings = result.groups[1]
 
-    assertEquals(1_000_000L, result.expectedLeftOver.amount)
-    assertEquals(50.0, result.expectedLeftOver.percent!!, 0.001)
-    assertEquals(850_000L, result.actualLeftOver.amount)
-    assertEquals(47.222, result.actualLeftOver.percent!!, 0.001)
-    assertEquals(150_000L, result.expectedSavings)
-    assertEquals(110_000L, result.actualSavings)
+    assertEquals(850_000L, result.leftOver.amount)
+    assertEquals(47.222, result.leftOver.percent!!, 0.001)
+    assertEquals(110_000L, result.savings)
 
-    assertEquals(850_000L, expenses.expectedAmount)
-    assertEquals(40.0, expenses.expectedPercent!!, 0.001)
-    assertEquals(840_000L, expenses.actualAmount)
-    assertEquals(44.444, expenses.actualPercent!!, 0.001)
+    assertEquals(840_000L, expenses.amount)
+    assertEquals(44.444, expenses.percent!!, 0.001)
 
-    assertEquals(200_000L, savings.expectedAmount)
-    assertEquals(10.0, savings.expectedPercent!!, 0.001)
-    assertEquals(150_000L, savings.actualAmount)
-    assertEquals(8.333, savings.actualPercent!!, 0.001)
+    assertEquals(150_000L, savings.amount)
+    assertEquals(8.333, savings.percent!!, 0.001)
 
-    val percentSum = expenses.actualPercent + savings.actualPercent + result.actualLeftOver.percent
+    val percentSum = expenses.percent + savings.percent + result.leftOver.percent
     assertEquals(100.0, percentSum, 0.001)
   }
 
   @Test
-  fun blankLineActualsCountAsZeroAndAMissingSalaryIsADash() {
+  fun aMissingOrZeroSalaryIsADash() {
     val budget = budget(
-      expectedSalary = 2_000_000,
-      actualSalary = 1_800_000,
-      groups = listOf(group("expenses", line("Rent", 800_000, null, Direction.SPEND, FundedBy.SALARY))),
+      salary = 1_800_000,
+      groups = listOf(group("expenses", line("Rent", 0, Direction.SPEND, FundedBy.SALARY))),
     )
     val result = allocate(budget)
-    assertEquals(1_800_000L, result.actualLeftOver.amount)
-    assertEquals(0.0, result.groups[0].actualPercent!!, 0.001)
-    assertEquals(0L, result.groups[0].actualAmount)
+    assertEquals(1_800_000L, result.leftOver.amount)
+    assertEquals(0.0, result.groups[0].percent!!, 0.001)
 
-    val noActual = allocate(budget.copy(actualSalary = null))
-    assertNull(noActual.actualLeftOver.amount)
-    assertNull(noActual.actualLeftOver.percent)
-    assertNull(noActual.groups[0].actualPercent)
+    val missing = allocate(budget.copy(salary = null))
+    assertNull(missing.leftOver.amount)
+    assertNull(missing.leftOver.percent)
+    assertNull(missing.groups[0].percent)
 
-    val zeroActual = allocate(budget.copy(actualSalary = 0))
-    assertNull(zeroActual.actualLeftOver.amount)
-    val zeroExpected = allocate(budget.copy(expectedSalary = 0))
-    assertNull(zeroExpected.expectedLeftOver.amount)
-    assertNull(zeroExpected.groups[0].expectedPercent)
+    val zero = allocate(budget.copy(salary = 0))
+    assertNull(zero.leftOver.amount)
+    assertNull(zero.groups[0].percent)
   }
 
   @Test
   fun overBudgetAndOverdrawnSavingsStayVisible() {
     val over = allocate(
       budget(
-        expectedSalary = 10_000,
-        actualSalary = 10_000,
-        groups = listOf(group("expenses", line("Rent", 15_000, 15_000, Direction.SPEND, FundedBy.SALARY))),
+        salary = 10_000,
+        groups = listOf(group("expenses", line("Rent", 15_000, Direction.SPEND, FundedBy.SALARY))),
       ),
     )
-    assertEquals(-5_000L, over.actualLeftOver.amount)
-    assertTrue(over.actualLeftOver.alert)
-    assertTrue(over.groups[0].actualAlert)
+    assertEquals(-5_000L, over.leftOver.amount)
+    assertTrue(over.leftOver.alert)
+    assertTrue(over.groups[0].alert)
 
     val drawn = allocate(
       budget(
-        expectedSalary = 10_000,
-        actualSalary = 10_000,
+        salary = 10_000,
         groups = listOf(
           group(
             "savings",
-            line("Phone", 100, 100, Direction.SET_ASIDE, FundedBy.SALARY),
-            line("Case", 400, 400, Direction.SPEND, FundedBy.SAVINGS),
+            line("Phone", 100, Direction.SET_ASIDE, FundedBy.SALARY),
+            line("Case", 400, Direction.SPEND, FundedBy.SAVINGS),
           ),
         ),
       ),
     )
-    assertEquals(-300L, drawn.actualSavings)
+    assertEquals(-300L, drawn.savings)
+  }
+
+  @Test
+  fun pocketCardsSumEveryLineInThatPocket() {
+    val gcash = line("Rent", 800_000, Direction.SPEND, FundedBy.SALARY)
+    val cash = gcash.copy(id = "Cash line", name = "Snack", amount = 50_000, placeId = PlaceIds.CASH, placeName = "Cash")
+    val totals = pocketTotals(
+      budgets = listOf(budget(salary = 1_000_000, groups = listOf(group("expenses", gcash, cash)))),
+      places = listOf(Place(PlaceIds.GCASH, "GCash"), Place(PlaceIds.CASH, "Cash"), Place(PlaceIds.BDO, "BDO")),
+    )
+    assertEquals(800_000L, totals.first { it.id == PlaceIds.GCASH }.amount)
+    assertEquals(50_000L, totals.first { it.id == PlaceIds.CASH }.amount)
+    assertEquals(0L, totals.first { it.id == PlaceIds.BDO }.amount)
   }
 
   @Test
@@ -143,12 +142,11 @@ class AllocationTest {
     assertNull(range(LocalDate.of(2026, 12, 2), LocalDate.of(2026, 12, 1)))
   }
 
-  private fun budget(expectedSalary: Long, actualSalary: Long?, groups: List<BudgetGroup>) = Budget(
+  private fun budget(salary: Long?, groups: List<BudgetGroup>) = Budget(
     id = "budget",
     title = "Payday",
     period = monthly(YearMonth.of(2026, 11)),
-    expectedSalary = expectedSalary,
-    actualSalary = actualSalary,
+    salary = salary,
     releasedOn = null,
     createdAt = 0,
     groups = groups,
@@ -161,11 +159,10 @@ class AllocationTest {
     lines = lines.toList(),
   )
 
-  private fun line(name: String, expected: Long, actual: Long?, direction: Direction, fundedBy: FundedBy) = BudgetLine(
+  private fun line(name: String, amount: Long, direction: Direction, fundedBy: FundedBy) = BudgetLine(
     id = name,
     name = name,
-    expected = expected,
-    actual = actual,
+    amount = amount,
     direction = direction,
     fundedBy = fundedBy,
     placeId = PlaceIds.GCASH,

@@ -16,8 +16,8 @@ import androidx.compose.ui.unit.dp
 import com.verseler.spendstash.domain.Allocation
 
 fun splitWeights(allocation: Allocation): List<Float> {
-  val left = allocation.actualLeftOver.percent ?: return emptyList()
-  val parts = allocation.groups.map { (it.actualPercent ?: 0.0).toFloat().coerceAtLeast(0f) }
+  val left = allocation.leftOver.percent ?: return emptyList()
+  val parts = allocation.groups.map { (it.percent ?: 0.0).toFloat().coerceAtLeast(0f) }
   return parts + left.toFloat().coerceAtLeast(0f)
 }
 

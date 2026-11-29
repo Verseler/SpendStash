@@ -1,7 +1,6 @@
 package com.verseler.spendstash.presentation.common
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -17,42 +16,36 @@ import com.verseler.spendstash.domain.formatPeso
 import com.verseler.spendstash.presentation.budget.MoneyFigure
 
 @Composable
-fun LedgerAmounts(
-  expected: MoneyFigure,
-  actual: MoneyFigure,
+fun LedgerAmount(
+  figure: MoneyFigure,
   modifier: Modifier = Modifier,
   showPercent: Boolean = true,
 ) {
-  Column(modifier = modifier, horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-    AmountLine(expected, emphasized = false, showPercent = showPercent)
-    AmountLine(actual, emphasized = true, showPercent = showPercent)
-  }
-}
-
-@Composable
-private fun AmountLine(figure: MoneyFigure, emphasized: Boolean, showPercent: Boolean) {
   val color = when {
     figure.alert -> MaterialTheme.colorScheme.error
-    emphasized && figure.amount != null -> MaterialTheme.colorScheme.primary
+    figure.amount != null -> MaterialTheme.colorScheme.primary
     else -> MaterialTheme.colorScheme.onSurfaceVariant
   }
-  val style = if (emphasized) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium
-  val weight = if (emphasized && figure.amount != null) FontWeight.SemiBold else FontWeight.Normal
+  val weight = if (figure.amount != null) FontWeight.SemiBold else FontWeight.Normal
   if (figure.amount == null && (figure.percent == null || !showPercent)) {
     Text(
       text = stringResource(R.string.dash),
+      modifier = modifier,
       color = color,
-      style = style,
-      fontWeight = weight,
+      style = MaterialTheme.typography.titleMedium,
       softWrap = false,
     )
     return
   }
-  Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+  Row(
+    modifier = modifier,
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
     Text(
       text = figure.amount?.let { formatPeso(it) } ?: stringResource(R.string.dash),
       color = color,
-      style = style,
+      style = MaterialTheme.typography.titleMedium,
       fontWeight = weight,
       softWrap = false,
     )
@@ -60,8 +53,8 @@ private fun AmountLine(figure: MoneyFigure, emphasized: Boolean, showPercent: Bo
       Text(
         text = figure.percent?.let { formatPercent(it) } ?: stringResource(R.string.dash),
         color = color,
-        style = style,
-        fontWeight = if (emphasized && figure.percent != null) FontWeight.SemiBold else FontWeight.Normal,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = if (figure.percent != null) FontWeight.SemiBold else FontWeight.Normal,
         softWrap = false,
       )
     }

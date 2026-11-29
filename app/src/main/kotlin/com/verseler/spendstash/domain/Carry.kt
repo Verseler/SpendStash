@@ -3,7 +3,7 @@ package com.verseler.spendstash.domain
 fun List<Budget>.withBroughtForward(): List<Budget> = map { budget ->
   val brought = filter { other ->
     other.id != budget.id && other.period.end.isBefore(budget.period.start)
-  }.sumOf { allocate(it).actualSavings }
+  }.sumOf { allocate(it).savings }
   budget.copy(broughtForward = brought)
 }
 

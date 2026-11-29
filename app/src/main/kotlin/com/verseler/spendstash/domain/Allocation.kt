@@ -8,69 +8,41 @@ data class Figure(
 
 data class GroupAllocation(
   val groupId: String,
-  val expectedAmount: Long,
-  val actualAmount: Long,
-  val expectedPercent: Double?,
-  val actualPercent: Double?,
-  val expectedAlert: Boolean,
-  val actualAlert: Boolean,
+  val amount: Long,
+  val percent: Double?,
+  val alert: Boolean,
 )
 
 data class Allocation(
-  val expectedLeftOver: Figure,
-  val actualLeftOver: Figure,
-  val expectedSavings: Long,
-  val actualSavings: Long,
+  val leftOver: Figure,
+  val savings: Long,
   val groups: List<GroupAllocation>,
 )
 
 // Period net only. Brought-forward savings are added outside this, or a later period would count them twice.
 fun allocate(budget: Budget): Allocation {
-  var expectedSalaryUsed = 0L
-  var actualSalaryUsed = 0L
-  var expectedSavings = 0L
-  var actualSavings = 0L
+  var salaryUsed = 0L
+  var savings = 0L
   val groups = budget.groups.map { group ->
-    var expectedAmount = 0L
-    var actualAmount = 0L
-    var expectedSalaryPart = 0L
-    var actualSalaryPart = 0L
+    var amount = 0L
+    var salaryPart = 0L
     for (line in group.lines) {
-      val actual = line.actual ?: 0L
-      expectedAmount += line.expected
-      actualAmount += actual
-      if (line.fundedBy == FundedBy.SALARY) {
-        expectedSalaryPart += line.expected
-        actualSalaryPart += actual
-      }
-      when {
-        line.direction == Direction.SET_ASIDE -> {
-          expectedSavings += line.expected
-          actualSavings += actual
-        }
-        line.fundedBy == FundedBy.SAVINGS -> {
-          expectedSavings -= line.expected
-          actualSavings -= actual
-        }
-      }
+      amount += line.amount
+      if (line.fundedBy == FundedBy.SALARY) salaryPart += line.amount
+      if (line.direction == Direction.SET_ASIDE) savings += line.amount
+      else if (line.fundedBy == FundedBy.SAVINGS) savings -= line.amount
     }
-    expectedSalaryUsed += expectedSalaryPart
-    actualSalaryUsed += actualSalaryPart
+    salaryUsed += salaryPart
     GroupAllocation(
       groupId = group.id,
-      expectedAmount = expectedAmount,
-      actualAmount = actualAmount,
-      expectedPercent = percent(expectedSalaryPart, budget.expectedSalary),
-      actualPercent = percent(actualSalaryPart, budget.actualSalary),
-      expectedAlert = budget.expectedSalary > 0 && expectedSalaryPart > budget.expectedSalary,
-      actualAlert = budget.actualSalary != null && budget.actualSalary > 0 && actualSalaryPart > budget.actualSalary,
+      amount = amount,
+      percent = percent(salaryPart, budget.salary),
+      alert = budget.salary != null && budget.salary > 0 && salaryPart > budget.salary,
     )
   }
   return Allocation(
-    expectedLeftOver = leftOver(budget.expectedSalary.takeUnless { it == 0L }, expectedSalaryUsed),
-    actualLeftOver = leftOver(budget.actualSalary?.takeUnless { it == 0L }, actualSalaryUsed),
-    expectedSavings = expectedSavings,
-    actualSavings = actualSavings,
+    leftOver = leftOver(budget.salary?.takeUnless { it == 0L }, salaryUsed),
+    savings = savings,
     groups = groups,
   )
 }

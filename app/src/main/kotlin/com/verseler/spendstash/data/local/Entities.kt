@@ -13,7 +13,7 @@ data class BudgetEntity(
   val startEpochDay: Long,
   val endEpochDay: Long,
   val expectedSalary: Long,
-  val actualSalary: Long?,
+  val actualSalary: Long?, // the salary; expectedSalary is unused after v2
   val releasedEpochDay: Long?,
   val createdAt: Long,
 )
@@ -74,7 +74,7 @@ data class LineEntity(
   val groupId: String,
   val budgetId: String,
   val name: String,
-  val expected: Long,
+  val expected: Long, // the line amount; actual is unused after v2
   val actual: Long?,
   val direction: String,
   val fundedBy: String,

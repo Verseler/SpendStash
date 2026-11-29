@@ -69,7 +69,7 @@ import com.verseler.spendstash.R
 import com.verseler.spendstash.domain.Direction
 import com.verseler.spendstash.domain.formatDay
 import com.verseler.spendstash.domain.formatPeso
-import com.verseler.spendstash.presentation.common.LedgerAmounts
+import com.verseler.spendstash.presentation.common.LedgerAmount
 import com.verseler.spendstash.presentation.common.percentOrDash
 import com.verseler.spendstash.presentation.common.pesoOrDash
 import com.verseler.spendstash.presentation.theme.CardShape
@@ -177,40 +177,28 @@ private fun BudgetHeader(ui: BudgetUi, onEvent: (BudgetEvent) -> Unit, modifier:
       }
     }
     SalaryField(
-      label = stringResource(R.string.expected_salary),
-      value = if (ui.salaryEdit.field == SalaryTarget.EXPECTED) ui.salaryEdit.text else formatPeso(ui.expectedSalary),
-      emphasized = false,
-      placeholder = "",
-      onValueChange = { onEvent(BudgetEvent.SalaryText(it)) },
-      onFocusChange = { onEvent(BudgetEvent.SalaryFocus(SalaryTarget.EXPECTED, it)) },
-    )
-    SalaryField(
-      label = stringResource(R.string.actual_salary),
-      value = if (ui.salaryEdit.field == SalaryTarget.ACTUAL) ui.salaryEdit.text else ui.actualSalary?.let { formatPeso(it) }.orEmpty(),
+      label = stringResource(R.string.salary),
+      value = if (ui.salaryEdit.editing) ui.salaryEdit.text else ui.salary?.let { formatPeso(it) }.orEmpty(),
       emphasized = true,
       placeholder = stringResource(R.string.optional),
       onValueChange = { onEvent(BudgetEvent.SalaryText(it)) },
-      onFocusChange = { onEvent(BudgetEvent.SalaryFocus(SalaryTarget.ACTUAL, it)) },
+      onFocusChange = { onEvent(BudgetEvent.SalaryFocus(it)) },
     )
     val leftOverDescription = stringResource(
       R.string.cd_left_over,
-      pesoOrDash(ui.expectedLeftOver.amount),
-      percentOrDash(ui.expectedLeftOver.percent),
-      pesoOrDash(ui.actualLeftOver.amount),
-      percentOrDash(ui.actualLeftOver.percent),
+      pesoOrDash(ui.leftOver.amount),
+      percentOrDash(ui.leftOver.percent),
     )
     val savingsDescription = stringResource(
       R.string.cd_savings,
       formatPeso(ui.savingsNow),
       formatPeso(ui.broughtForward),
-      formatPeso(ui.expectedSavings),
-      formatPeso(ui.actualSavings),
+      formatPeso(ui.savings),
     )
     FigureCard(
       label = stringResource(R.string.left_over),
       icon = Icons.Filled.Payments,
-      expected = ui.expectedLeftOver,
-      actual = ui.actualLeftOver,
+      figure = ui.leftOver,
       description = leftOverDescription,
     )
     SavingsCard(ui = ui, description = savingsDescription)
@@ -221,8 +209,7 @@ private fun BudgetHeader(ui: BudgetUi, onEvent: (BudgetEvent) -> Unit, modifier:
 private fun FigureCard(
   label: String,
   icon: androidx.compose.ui.graphics.vector.ImageVector,
-  expected: MoneyFigure,
-  actual: MoneyFigure,
+  figure: MoneyFigure,
   description: String,
   modifier: Modifier = Modifier,
 ) {
@@ -233,7 +220,7 @@ private fun FigureCard(
     Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
     Spacer(Modifier.width(10.dp))
     Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-    LedgerAmounts(expected = expected, actual = actual)
+    LedgerAmount(figure = figure)
   }
 }
 
@@ -247,11 +234,7 @@ private fun SavingsCard(ui: BudgetUi, description: String, modifier: Modifier = 
       Icon(Icons.Filled.Savings, contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
       Spacer(Modifier.width(10.dp))
       Text(stringResource(R.string.savings_now), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-      LedgerAmounts(
-        expected = MoneyFigure(ui.expectedSavings, null, ui.expectedSavings < 0),
-        actual = MoneyFigure(ui.savingsNow, null, ui.savingsNow < 0),
-        showPercent = false,
-      )
+      LedgerAmount(figure = MoneyFigure(ui.savingsNow, null, ui.savingsNow < 0), showPercent = false)
     }
     if (ui.broughtForward != 0L) {
       Text(
@@ -260,9 +243,9 @@ private fun SavingsCard(ui: BudgetUi, description: String, modifier: Modifier = 
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
       Text(
-        text = stringResource(R.string.this_period_amount, formatPeso(ui.actualSavings)),
+        text = stringResource(R.string.this_period_amount, formatPeso(ui.savings)),
         style = MaterialTheme.typography.bodySmall,
-        color = if (ui.actualSavings < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        color = if (ui.savings < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
       )
     }
   }
@@ -346,9 +329,8 @@ private fun GroupCard(group: GroupUi, onEvent: (BudgetEvent) -> Unit) {
         Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.delete_named, group.name))
       }
     }
-    LedgerAmounts(
-      expected = group.expected,
-      actual = group.actual,
+    LedgerAmount(
+      figure = group.figure,
       modifier = Modifier.align(Alignment.End).padding(end = 12.dp, bottom = 8.dp),
     )
     group.lines.forEach { line ->
@@ -374,8 +356,8 @@ private fun LineRow(line: LineUi, onClick: () -> Unit) {
   val direction = stringResource(if (setAside) R.string.direction_set_aside else R.string.direction_spend)
   val fund = stringResource(if (line.fundedBy == com.verseler.spendstash.domain.FundedBy.SAVINGS) R.string.fund_savings_word else R.string.fund_salary_word)
   val detail = stringResource(R.string.line_detail, direction, fund, line.placeName)
-  val actualText = line.actual?.let { formatPeso(it) } ?: stringResource(R.string.dash)
-  val description = stringResource(R.string.cd_line, line.name, detail, formatPeso(line.expected), actualText)
+  val amountText = formatPeso(line.amount)
+  val description = stringResource(R.string.cd_line, line.name, detail, amountText)
   Row(
     modifier = Modifier
       .fillMaxWidth()
@@ -395,16 +377,13 @@ private fun LineRow(line: LineUi, onClick: () -> Unit) {
       Text(line.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
       Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
-    Column(horizontalAlignment = Alignment.End) {
-      Text(formatPeso(line.expected), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, softWrap = false)
-      Text(
-        text = actualText,
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = if (line.actual != null) FontWeight.SemiBold else FontWeight.Normal,
-        color = if (line.actual != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-        softWrap = false,
-      )
-    }
+    Text(
+      text = amountText,
+      style = MaterialTheme.typography.titleMedium,
+      fontWeight = FontWeight.SemiBold,
+      color = MaterialTheme.colorScheme.primary,
+      softWrap = false,
+    )
   }
 }
 

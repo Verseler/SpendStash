@@ -11,10 +11,8 @@ import com.verseler.spendstash.domain.label
 import com.verseler.spendstash.domain.savingsNow
 import java.time.LocalDate
 
-enum class SalaryTarget { EXPECTED, ACTUAL }
-
 @Immutable
-data class SalaryEdit(val field: SalaryTarget? = null, val text: String = "")
+data class SalaryEdit(val editing: Boolean = false, val text: String = "")
 
 @Immutable
 data class MoneyFigure(val amount: Long?, val percent: Double?, val alert: Boolean)
@@ -28,8 +26,7 @@ data class LineUi(
   val fundedBy: FundedBy,
   val placeId: String,
   val placeName: String,
-  val expected: Long,
-  val actual: Long?,
+  val amount: Long,
 )
 
 @Immutable
@@ -37,8 +34,7 @@ data class GroupUi(
   val id: String,
   val name: String,
   val newLineIsSetAside: Boolean,
-  val expected: MoneyFigure,
-  val actual: MoneyFigure,
+  val figure: MoneyFigure,
   val lines: List<LineUi>,
 )
 
@@ -47,16 +43,14 @@ data class LineDraft(
   val id: String?,
   val groupId: String,
   val name: String,
-  val expectedText: String,
-  val actualText: String,
+  val amountText: String,
   val direction: Direction,
   val fundedBy: FundedBy,
   val placeId: String,
   val addingPlace: Boolean = false,
   val newPlaceName: String = "",
   val nameError: Boolean = false,
-  val expectedError: Boolean = false,
-  val actualError: Boolean = false,
+  val amountError: Boolean = false,
   val placeError: Boolean = false,
 )
 
@@ -85,13 +79,10 @@ data class BudgetUi(
   val title: String,
   val periodLabel: String,
   val releasedOn: LocalDate?,
-  val expectedSalary: Long,
-  val actualSalary: Long?,
+  val salary: Long?,
   val salaryEdit: SalaryEdit,
-  val expectedLeftOver: MoneyFigure,
-  val actualLeftOver: MoneyFigure,
-  val expectedSavings: Long,
-  val actualSavings: Long,
+  val leftOver: MoneyFigure,
+  val savings: Long,
   val broughtForward: Long,
   val savingsNow: Long,
   val groups: List<GroupUi>,
@@ -123,23 +114,19 @@ fun Budget.toUi(
     title = title,
     periodLabel = period.label(),
     releasedOn = releasedOn,
-    expectedSalary = expectedSalary,
-    actualSalary = actualSalary,
+    salary = salary,
     salaryEdit = salaryEdit,
-    expectedLeftOver = allocation.expectedLeftOver.toMoney(),
-    actualLeftOver = allocation.actualLeftOver.toMoney(),
-    expectedSavings = allocation.expectedSavings,
-    actualSavings = allocation.actualSavings,
+    leftOver = allocation.leftOver.toMoney(),
+    savings = allocation.savings,
     broughtForward = broughtForward,
-    savingsNow = savingsNow(broughtForward, allocation.actualSavings),
+    savingsNow = savingsNow(broughtForward, allocation.savings),
     groups = groups.map { group ->
       val math = byId.getValue(group.id)
       GroupUi(
         id = group.id,
         name = group.name,
         newLineIsSetAside = group.newLineIsSetAside,
-        expected = MoneyFigure(math.expectedAmount, math.expectedPercent, math.expectedAlert),
-        actual = MoneyFigure(math.actualAmount, math.actualPercent, math.actualAlert),
+        figure = MoneyFigure(math.amount, math.percent, math.alert),
         lines = group.lines.map { line ->
           LineUi(
             id = line.id,
@@ -149,8 +136,7 @@ fun Budget.toUi(
             fundedBy = line.fundedBy,
             placeId = line.placeId,
             placeName = line.placeName,
-            expected = line.expected,
-            actual = line.actual,
+            amount = line.amount,
           )
         },
       )
